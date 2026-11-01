@@ -10,6 +10,10 @@ class PacketReceiveError(Exception):
     """Error during receiving packet"""
 
 
+class CommandNotConfirmedError(Exception):
+    """A device took a command over Bluetooth but never reported the change"""
+
+
 class NotConnectedError(Exception):
     """Raised when a command cannot be delivered because the BLE link is unavailable"""
 

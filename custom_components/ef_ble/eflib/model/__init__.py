@@ -20,6 +20,17 @@ from .pd_heart import (
     Mr330PdHeartDelta2,
     Mr350PdHeartbeatDelta2Max,
 )
+from .power_hub import (
+    PowerHubAcData,
+    PowerHubBatteryData,
+    PowerHubBmsData,
+    PowerHubChargerData,
+    PowerHubDc48vData,
+    PowerHubDcInData,
+    PowerHubDcOutData,
+    PowerHubMpptData,
+    PowerHubMpptPortData,
+)
 
 __all__ = [
     "AllKitDetailData",
@@ -39,5 +50,14 @@ __all__ = [
     "Mr330PdHeartDelta2",
     "Mr350MpptHeart",
     "Mr350PdHeartbeatDelta2Max",
+    "PowerHubAcData",
+    "PowerHubBatteryData",
+    "PowerHubBmsData",
+    "PowerHubChargerData",
+    "PowerHubDc48vData",
+    "PowerHubDcInData",
+    "PowerHubDcOutData",
+    "PowerHubMpptData",
+    "PowerHubMpptPortData",
     "RawData",
 ]

@@ -4,6 +4,7 @@ import asyncio
 import logging
 from collections.abc import Callable
 from functools import partial
+from time import monotonic
 
 import homeassistant.helpers.issue_registry as ir
 from homeassistant.components import bluetooth
@@ -55,6 +56,7 @@ from .eflib.connection import (
 )
 from .eflib.exceptions import AuthErrors, UnsupportedBluetoothProtocol
 from .eflib.logging_util import ConnectionLog
+from .eflib.reconnect import ReconnectManager
 from .issues import create_charging_minimum_issue
 from .proxy import connect_gate, wait_for_preferred_proxy
 from .registry import async_get_device
@@ -77,9 +79,12 @@ ConfigEntryNotReady = partial(ConfigEntryNotReady, translation_domain=DOMAIN)
 ConfigEntryError = partial(ConfigEntryError, translation_domain=DOMAIN)
 
 _REAPPEAR_CALLBACKS_KEY = f"{DOMAIN}_reappear_callbacks"
+_RECONNECT_MANAGERS_KEY = f"{DOMAIN}_reconnect_managers"
+_IN_PLACE_RECONNECT_DELAY = 1.0
+_MAX_RECONNECT_ADVERTISEMENT_AGE = 60.0
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: DeviceConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: DeviceConfigEntry) -> bool:  # noqa: C901
     """Set up EF BLE device from a config entry."""
     _LOGGER.debug("Init EcoFlow BLE Integration")
 
@@ -213,18 +218,68 @@ async def async_setup_entry(hass: HomeAssistant, entry: DeviceConfigEntry) -> bo
     ir.async_delete_issue(hass, DOMAIN, issue_id)
 
     _LOGGER.debug("Creating entities")
+    if callable(
+        wait_for_initialization := getattr(device, "wait_for_initialization", None)
+    ):
+        # Devices that list their hardware after connecting get a moment to do so
+        await wait_for_initialization()
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     _LOGGER.debug("Setup done")
     entry.async_on_unload(entry.add_update_listener(_update_listener))
 
-    def _on_disconnect(exc: Exception | type[Exception] | None):
-        async def _disconnect_and_reload():
-            hass.config_entries.async_schedule_reload(entry.entry_id)
+    async def _reconnect_in_place() -> None:
+        """Reconnect with a fresh BLE session while keeping the entity objects"""
+        await device.disconnect()
+        await asyncio.sleep(_IN_PLACE_RECONNECT_DELAY)
 
-        hass.async_create_task(_disconnect_and_reload())
+        discovery = bluetooth.async_last_service_info(hass, address, connectable=True)
+        if (
+            discovery is None
+            or monotonic() - discovery.time > _MAX_RECONNECT_ADVERTISEMENT_AGE
+        ):
+            raise BleakError(f"Device {address} has no recent advertisement")
 
-    entry.async_on_unload(device.on_disconnect(_on_disconnect))
+        device.update_ble_device(discovery.device)
+        # Same gate as the initial connect, so a reconnect doesn't outbid another device
+        async with connect_gate(
+            hass, device.name, connection_delay, timeout, preference_wait
+        ):
+            if preference_wait:
+                await wait_for_preferred_proxy(
+                    hass, address, device.name, preferred_proxy, preference_wait
+                )
+            await device.connect(user_id=user_id, max_attempts=2)
+        async with asyncio.timeout(timeout):
+            state = await device.wait_until_authenticated_or_error(raise_on_error=True)
+        if not state.authenticated:
+            raise ConnectionError(f"Reconnect ended in state {state}")
+
+    def _fallback_reload() -> None:
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    # Devices without `RECONNECT_IN_PLACE` go straight to `_fallback_reload`, which is
+    # exactly what a disconnect has always done
+    reconnect_manager = ReconnectManager(
+        device=device,
+        reconnect=_reconnect_in_place,
+        fallback=_fallback_reload,
+        create_task=hass.async_create_task,
+        on_success=lambda: _LOGGER.info(
+            "Reconnected %s without reloading entities", device.name
+        ),
+        on_error=lambda exc: _LOGGER.error(
+            "In-place reconnect failed for %s; reloading config entry",
+            device.name,
+            exc_info=exc,
+        ),
+    )
+    hass.data.setdefault(_RECONNECT_MANAGERS_KEY, {})[entry.entry_id] = (
+        reconnect_manager
+    )
+    entry.async_on_unload(device.on_disconnect(reconnect_manager.on_disconnect))
+    entry.async_on_unload(reconnect_manager.cancel)
 
     return True
 
@@ -233,6 +288,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: DeviceConfigEntry) -> b
     """Unload a config entry."""
     _cancel_reappear_callback(hass, entry)
     device = entry.runtime_data
+    # Stop an in-flight in-place reconnect first, or it could bring the link back up
+    # after the disconnect below
+    if manager := hass.data.get(_RECONNECT_MANAGERS_KEY, {}).pop(entry.entry_id, None):
+        manager.cancel()
     try:
         await device.disconnect()
     except Exception:

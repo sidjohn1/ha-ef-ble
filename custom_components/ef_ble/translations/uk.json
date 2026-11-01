@@ -205,7 +205,7 @@
           }
         }
       },
-      "reconfigure": {
+      "reconfigure_settings": {
         "data": {
           "user_id": "ID користувача EcoFlow",
           "extra_battery": "Увімкнені додаткові батареї"

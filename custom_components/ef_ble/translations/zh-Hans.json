@@ -205,7 +205,7 @@
           }
         }
       },
-      "reconfigure": {
+      "reconfigure_settings": {
         "data": {
           "user_id": "EcoFlow 用户 ID",
           "extra_battery": "已启用的额外电池"

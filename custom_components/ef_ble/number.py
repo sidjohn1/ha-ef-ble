@@ -12,6 +12,7 @@ from homeassistant.const import (
     UnitOfMass,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import DeviceConfigEntry
@@ -20,6 +21,7 @@ from .description_builder import EntityDescriptionBuilder, unit_to_hassunit
 from .eflib import DeviceBase, controls, get_controls
 from .eflib.devices import smart_generator
 from .eflib.entity import DynamicValue
+from .eflib.exceptions import CommandNotConfirmedError
 from .eflib.props import Field
 from .entity import EcoflowEntity
 
@@ -247,7 +249,12 @@ class EcoflowNumber(EcoflowEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         if self._set_native_value is not None:
-            await self._set_native_value(self._device, value)
+            try:
+                await self._set_native_value(self._device, value)
+            except CommandNotConfirmedError as err:
+                # Show what the device actually reports instead of the value asked for
+                self.async_write_ha_state()
+                raise HomeAssistantError(str(err)) from err
             return
 
         await super().async_set_native_value(value)

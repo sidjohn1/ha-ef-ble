@@ -121,6 +121,47 @@ class PassthroughAssembler(FrameAssembler):
     async def encode(self, packet: Packet) -> bytes:
         return packet.to_bytes()
 
+    @staticmethod
+    def _frame_len(data: bytes) -> int | None:
+        """Length of the frame starting at `data[0]`, or None for an invalid header"""
+        if len(data) < 5 or data[0:1] != Packet.PREFIX or crc8(data[:4]) != data[4]:
+            return None
+
+        payload_length = struct.unpack("<H", data[2:4])[0]
+        version_byte = data[1]
+
+        if version_byte == 4:
+            # V4: 8-byte outer header + payload + 2-byte CRC16
+            return 8 + payload_length + 2
+
+        # V2/V3: 5-byte header + inner-cmd block + payload + 2-byte CRC16
+        inner_overhead = 15 if (version_byte & 0x0F) >= 3 else 13
+        return 5 + inner_overhead + payload_length
+
+    @staticmethod
+    def _crc_ok(frame: bytes) -> bool:
+        """Check the trailing CRC16 where the format has one (mirrors Packet)"""
+        version_byte = frame[1]
+        # V4 has its own layout and sentinel-format frames (high-nibble bit set) end
+        # in 0xBB 0xBB instead of a CRC16
+        if version_byte == 4 or version_byte & 0x10:
+            return True
+        if (version_byte & 0x0F) not in (2, 3) or frame[-2:] == b"\xbb\xbb":
+            return True
+        return crc16(frame[:-2]) == struct.unpack("<H", frame[-2:])[0]
+
+    def _valid_frame_later(self, data: bytes) -> bool:
+        """Whether a complete, CRC-valid frame already sits after `data[0]`"""
+        pos = data.find(Packet.PREFIX, 1)
+        while pos >= 0:
+            candidate = data[pos:]
+            if (frame_len := self._frame_len(candidate)) is not None and (
+                len(candidate) >= frame_len and self._crc_ok(candidate[:frame_len])
+            ):
+                return True
+            pos = data.find(Packet.PREFIX, pos + 1)
+        return False
+
     async def reassemble(self, data: bytes) -> list[bytes]:
         if self._buffer:
             data = self._buffer + data
@@ -138,24 +179,27 @@ class PassthroughAssembler(FrameAssembler):
             if len(data) < 5:
                 break
 
-            if crc8(data[:4]) != data[4]:
+            if (frame_len := self._frame_len(data)) is None:
                 # not a valid header here - skip this byte and keep scanning
                 data = data[1:]
                 continue
 
-            payload_length = struct.unpack("<H", data[2:4])[0]
-            version_byte = data[1]
-
-            if version_byte == 4:
-                # V4: 8-byte outer header + payload + 2-byte CRC16
-                frame_len = 8 + payload_length + 2
-            else:
-                # V2/V3: 5-byte header + inner-cmd block + payload + 2-byte CRC16
-                inner_overhead = 15 if (version_byte & 0x0F) >= 3 else 13
-                frame_len = 5 + inner_overhead + payload_length
-
             if len(data) < frame_len:
+                # The header only passed its 1-byte CRC8, so its length can't be
+                # trusted: if a valid frame is already buffered behind it, this one
+                # is bogus rather than incomplete, and must not stall that frame
+                if self._valid_frame_later(data):
+                    data = data[1:]
+                    continue
                 break
+
+            if not self._crc_ok(data[:frame_len]):
+                # Consuming `frame_len` bytes here would swallow any valid frames
+                # behind a bogus header (seen on the Power Hub, which repeats the
+                # first notification chunk of a frame) - drop just this prefix byte
+                # and resync like EncPacketAssembler does
+                data = data[1:]
+                continue
 
             payloads.append(data[:frame_len])
             data = data[frame_len:]

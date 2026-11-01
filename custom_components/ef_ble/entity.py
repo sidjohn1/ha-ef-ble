@@ -40,8 +40,8 @@ class EcoflowEntity(Entity):
 
     @property
     def available(self) -> bool:
-        """Return True if device is connected"""
-        return self._device.is_connected
+        """Return True if device is connected, or reconnecting in place"""
+        return self._device.is_available
 
     class SkipWrite:
         """Sentinel value for skipping write in update callback"""

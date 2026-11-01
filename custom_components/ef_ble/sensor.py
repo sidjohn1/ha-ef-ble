@@ -13,12 +13,14 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import (
     PERCENTAGE,
+    SIGNAL_STRENGTH_DECIBELS,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     EntityCategory,
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
     UnitOfEnergy,
     UnitOfFrequency,
+    UnitOfLength,
     UnitOfMass,
     UnitOfPower,
     UnitOfTemperature,
@@ -36,6 +38,7 @@ from .eflib.devices import (
     _delta3_base,
     delta_pro_3,
     dpu,
+    power_hub,
     powerpulse_ev,
     shp2,
     shp3,
@@ -171,6 +174,36 @@ def voltage(
     )
 
 
+def setting_voltage(
+    key: str = "", *, precision: int | None = 1, **kwargs: Unpack[_SensorKwargs]
+) -> EcoflowSensorEntityDescription:
+    """A voltage the device is configured with: read-only, diagnostic and off by default"""
+    return EcoflowSensorEntityDescription(
+        key=key,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        suggested_display_precision=precision,
+        entity_registry_enabled_default=False,
+        **kwargs,
+    )
+
+
+def cable_length(
+    key: str = "", *, precision: int | None = 1, **kwargs: Unpack[_SensorKwargs]
+) -> EcoflowSensorEntityDescription:
+    """A cable length the device is configured with: read-only, diagnostic, off by default"""
+    return EcoflowSensorEntityDescription(
+        key=key,
+        native_unit_of_measurement=UnitOfLength.FEET,
+        device_class=SensorDeviceClass.DISTANCE,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        suggested_display_precision=precision,
+        entity_registry_enabled_default=False,
+        **kwargs,
+    )
+
+
 def current(
     key: str = "",
     *,
@@ -196,6 +229,20 @@ def signal_strength(
     return EcoflowSensorEntityDescription(
         key=key,
         native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+        device_class=SensorDeviceClass.SIGNAL_STRENGTH,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=enabled,
+        **kwargs,
+    )
+
+
+def signal_to_noise(
+    key: str = "", enabled: bool = False, **kwargs: Unpack[_SensorKwargs]
+) -> EcoflowSensorEntityDescription:
+    return EcoflowSensorEntityDescription(
+        key=key,
+        native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS,
         device_class=SensorDeviceClass.SIGNAL_STRENGTH,
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -853,6 +900,7 @@ _SENSORS: Final[dict[str, SensorEntityDescription]] = {
     ),
     # Wave 3
     "wifi_rssi": signal_strength(enabled=False),
+    "wifi_snr": signal_to_noise(enabled=False),
     "ambient_temperature": wave_temperature(),
     "ambient_humidity": humidity(),
     # "operating_mode": enum(options=wave3.OperatingMode),
@@ -894,6 +942,32 @@ _SENSORS: Final[dict[str, SensorEntityDescription]] = {
         indexed_range=range(1, 3),
         enabled=False,
     ),
+    # Power Hub
+    "ac_power_supply_mode": enum(
+        options=power_hub.AcPowerSupplyMode,
+        enabled=False,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    "dc_output_voltage": enum(
+        options=power_hub.DcOutputVoltage,
+        enabled=False,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    "dc_12_24_output_watt": power(precision=0),
+    "dc_12_24_output_volt": voltage(precision=2, enabled=False),
+    "dc_12_24_output_amp": current(precision=2, enabled=False),
+    "dc_48v_output_port_1_watt": power(precision=0),
+    "dc_48v_output_port_1_amp": current(precision=2, enabled=False),
+    "dc_48v_output_port_3_watt": power(precision=0),
+    "dc_48v_output_port_3_amp": current(precision=2, enabled=False),
+    "dc_48v_output_port_5_watt": power(precision=0),
+    "dc_48v_output_port_5_amp": current(precision=2, enabled=False),
+    "dc_input_port_minimum_voltage": setting_voltage(),
+    "dc_input_port_2_minimum_voltage": setting_voltage(),
+    "dc_input_port_3_minimum_voltage": setting_voltage(),
+    "dc_input_port_cable_length": cable_length(),
+    "dc_input_port_2_cable_length": cable_length(),
+    "dc_input_port_3_cable_length": cable_length(),
     # Wave 2
     "outlet_temperature": wave_temperature(),
     "power_battery": power(precision=0),
@@ -936,6 +1010,10 @@ SENSOR_TYPES: Final[dict[str, SensorEntityDescription]] = (
 _BATTERY_ADDON_SENSORS: Final = {
     "battery_{n}_battery_level": battery(translation_key="battery_level"),
     "battery_{n}_cell_temperature": temperature(translation_key="cell_temperature"),
+    "battery_{n}_capacity": replace(
+        energy_storage(translation_key="battery_capacity"),
+        suggested_display_precision=2,
+    ),
     "battery_{n}_voltage": port_voltage(
         "Battery",
         state_attribute_fields=[
@@ -954,6 +1032,29 @@ _BATTERY_ADDON_SENSORS: Final = {
         enabled=False,
         entity_category=EntityCategory.DIAGNOSTIC,
         translation_key="min_cell_voltage",
+    ),
+    "battery_{n}_current": current(
+        precision=2,
+        enabled=False,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        translation_key="battery_current",
+    ),
+    "battery_{n}_cycles": EcoflowSensorEntityDescription(
+        key="",
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        entity_registry_enabled_default=False,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        translation_key="battery_cycles",
+    ),
+    "battery_{n}_mos_temperature": temperature(
+        enabled=False,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        translation_key="mos_temperature",
+    ),
+    "battery_{n}_time_to_full": duration(
+        enabled=False,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        translation_key="time_to_full",
     ),
     "battery_{n}_input_power": power(precision=0, translation_key="input_power"),
     "battery_{n}_output_power": power(precision=0, translation_key="output_power"),
@@ -977,10 +1078,15 @@ async def async_setup_entry(
     """Add sensors for passed config_entry in HA."""
     device = config_entry.runtime_data
 
+    # Leave out the sensors of hardware the device did not report when it connected
+    absent: set[str] = set()
+    if callable(absent_keys := getattr(device, "absent_entity_keys", None)):
+        absent = absent_keys()
+
     new_sensors = [
         _sensor_class(sensor)(device, sensor)
         for sensor in SENSOR_TYPES
-        if hasattr(device, sensor)
+        if hasattr(device, sensor) and sensor not in absent
     ]
 
     if new_sensors:

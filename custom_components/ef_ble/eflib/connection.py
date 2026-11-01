@@ -237,6 +237,8 @@ class Connection:
         packet_version: int = 0x03,
         encrypt_type: int = 7,
         auth_header_dst: int = 0x35,
+        force_write_with_response: bool = False,
+        user_id_login: bool = False,
         auth_token_lowercase: bool = False,
     ) -> None:
         self._ble_dev = ble_dev
@@ -264,6 +266,11 @@ class Connection:
         self._retry_on_disconnect = False
         self._retry_on_disconnect_delay = 10
         self._auth_header_dst = auth_header_dst
+        # Both default to the long-standing behaviour; see `DeviceBase.WRITE_WITH_RESPONSE`
+        # and `DeviceBase.LOGIN_WITH_USER_ID`
+        self._force_write_with_response = force_write_with_response
+        self._user_id_login = user_id_login
+        self._auth_reply_cmd_id = 0x36 if user_id_login else 0x86
         self._auth_token_lowercase = auth_token_lowercase
 
         self._tasks: set[asyncio.Task] = set()
@@ -781,14 +788,16 @@ class Connection:
     async def _type_0_session(self):
         self._use_encryption(None)
 
-        await self.send_auth_status_packet()
+        if not self._user_id_login:
+            await self.send_auth_status_packet()
 
     async def _type_1_session(self):
         session_key = hashlib.md5(self._dev_sn.encode()).digest()
         iv = hashlib.md5(self._dev_sn[::-1].encode()).digest()
         self._use_encryption(Type1Encryption(session_key, iv))
 
-        await self.send_auth_status_packet()
+        if not self._user_id_login:
+            await self.send_auth_status_packet()
 
     async def _init_ble_session_key(self):
         """Establish the encrypted session"""
@@ -881,18 +890,28 @@ class Connection:
             "serial number",
         )
 
-        # Building payload for auth
-        md5_data = hashlib.md5((self._user_id + self._dev_sn).encode("ASCII")).digest()
-        # Most devices require uppercase hexadecimal, while P521 accepts lowercase.
-        hex_format = "02x" if self._auth_token_lowercase else "02X"
-        payload = ("".join(format(c, hex_format) for c in md5_data)).encode("ASCII")
+        if self._user_id_login:
+            # The official app logs in with the length-prefixed user id (`0x35/0x36`)
+            # and gets a one byte status back, same codes as `AuthErrors`
+            user_id = self._user_id.encode("ASCII")
+            cmd_id = 0x36
+            payload = bytes([len(user_id)]) + user_id
+        else:
+            # Building payload for auth
+            md5_data = hashlib.md5(
+                (self._user_id + self._dev_sn).encode("ASCII")
+            ).digest()
+            # Most devices require uppercase hexadecimal, while P521 accepts lowercase.
+            hex_format = "02x" if self._auth_token_lowercase else "02X"
+            payload = ("".join(format(c, hex_format) for c in md5_data)).encode("ASCII")
+            cmd_id = 0x86
 
         # Forming packet - use detected protocol version (V2 or V3)
         packet = Packet(
             0x21,
             self._auth_header_dst,
             0x35,
-            0x86,
+            cmd_id,
             payload,
             0x01,
             0x01,
@@ -1204,7 +1223,7 @@ class Connection:
             is_auth_reply = (
                 packet.src == self._auth_header_dst
                 and packet.cmd_set == 0x35
-                and packet.cmd_id == 0x86
+                and packet.cmd_id == self._auth_reply_cmd_id
             )
             authenticating = self._state == ConnectionState.AUTHENTICATING
             # Other 0x35 packets (e.g. the 0x89 status) may arrive ahead of the 0x86
@@ -1407,7 +1426,9 @@ class Connection:
 
         to_send = await frame_assembler.encode(packet)
 
-        if frame_assembler.write_with_response and wait_for_response:
+        if (
+            frame_assembler.write_with_response or self._force_write_with_response
+        ) and wait_for_response:
             await self.send_request(to_send, raise_on_failure=raise_on_failure)
         elif self._client is not None and self._client.is_connected:
             await self._client.write_gatt_char(
@@ -1475,6 +1496,14 @@ class Connection:
                 LogOptions.CONNECTION_DEBUG,
                 "Skip sending: disconnected: %r",
                 send_data,
+            )
+            return
+
+        if self._force_write_with_response:
+            # Be explicit instead of relying on bleak picking the type from the
+            # characteristic's properties, some of which only allow "write"
+            await self._client.write_gatt_char(
+                self._write_characteristic, bytearray(send_data), response=True
             )
             return
 

@@ -77,6 +77,20 @@ class DeviceBase(abc.ABC):
     # a model enforces can be named without instantiating it
     LOCKED_OPTION_VALUES: ClassVar[Mapping[DeviceOption, Any]] = {}
 
+    # Devices that drop the link on their own (e.g. Power Hub) can set this to have the
+    # integration reconnect without reloading the config entry, so that entities keep
+    # their last values. Every other device keeps the reload-on-disconnect behaviour.
+    RECONNECT_IN_PLACE: ClassVar[bool] = False
+
+    # Always write with ATT "write request" and wait for the reply instead of using
+    # "write command" on passthrough devices. Needed when the write characteristic only
+    # advertises "write" (Power Hub), where write commands aren't guaranteed delivery
+    WRITE_WITH_RESPONSE: ClassVar[bool] = False
+
+    # Log in the way the official app does on devices that don't answer the md5 key
+    # auth: send the length-prefixed user id (`0x35/0x36`) and skip the wake-up packet
+    LOGIN_WITH_USER_ID: ClassVar[bool] = False
+
     _listeners = _Listeners.create()
 
     @classmethod
@@ -117,6 +131,7 @@ class DeviceBase(abc.ABC):
         self._packet_version = 0x03
 
         self._reconnect_disabled = False
+        self._reconnect_in_progress = False
         self._advanced_options: dict[str, Any] = {}
         self._options = Connection.Options()
         self._diagnostics = DeviceDiagnosticsCollector(self)
@@ -153,6 +168,20 @@ class DeviceBase(abc.ABC):
     @property
     def is_connected(self) -> bool:
         return self._conn is not None and self._conn.is_connected
+
+    @property
+    def is_reconnecting(self) -> bool:
+        """Whether an entity-preserving reconnect is in progress"""
+        return self._reconnect_in_progress
+
+    @property
+    def is_available(self) -> bool:
+        """Whether the device can keep exposing its last known values"""
+        return self.is_connected or self.is_reconnecting
+
+    def set_reconnecting(self, in_progress: bool) -> None:
+        """Track a short reconnect without changing the last entity values"""
+        self._reconnect_in_progress = in_progress
 
     def update_ble_device(self, ble_dev: BLEDevice):
         self._ble_dev = ble_dev
@@ -356,6 +385,8 @@ class DeviceBase(abc.ABC):
                     packet_version=self.packet_version,
                     encrypt_type=self.scan_record.encrypt_type,
                     auth_header_dst=self.auth_header_dst,
+                    force_write_with_response=self.WRITE_WITH_RESPONSE,
+                    user_id_login=self.LOGIN_WITH_USER_ID,
                     auth_token_lowercase=self.AUTH_TOKEN_LOWERCASE,
                 )
                 .with_logging_options(self._logger.options)

@@ -10,6 +10,7 @@ from homeassistant.components.switch import (
     SwitchEntityDescription,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import DeviceConfigEntry
@@ -17,6 +18,7 @@ from .deprecated.switches import DEPRECATED_SWITCH_TYPES
 from .description_builder import EntityDescriptionBuilder
 from .eflib import DeviceBase, get_controls
 from .eflib.entity import controls
+from .eflib.exceptions import CommandNotConfirmedError
 from .entity import DeviceNamedEntity, EcoflowEntity
 
 
@@ -92,6 +94,11 @@ async def async_setup_entry(
         for switch in get_controls(device, controls.toggle)
     ]
 
+    # Leave out the controls of hardware the device did not report when it connected
+    if callable(absent_keys := getattr(device, "absent_entity_keys", None)):
+        absent = absent_keys()
+        descriptions = [desc for desc in descriptions if desc.key not in absent]
+
     if not descriptions:
         # Deprecated: old hardcoded list (for devices not yet migrated)
         descriptions = [
@@ -144,13 +151,21 @@ class EcoflowSwitchEntity(EcoflowEntity, SwitchEntity):
         if isinstance(custom_set_state, Callable):
             self._set_state = partial(custom_set_state, device)
 
+    async def _set(self, state: bool) -> None:
+        if not isinstance(self._set_state, Callable):
+            return
+        try:
+            await self._set_state(state)
+        except CommandNotConfirmedError as err:
+            # Show what the device actually reports instead of the state asked for
+            self.async_write_ha_state()
+            raise HomeAssistantError(str(err)) from err
+
     async def async_turn_on(self, **kwargs: Any) -> None:
-        if isinstance(self._set_state, Callable):
-            await self._set_state(True)
+        await self._set(True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        if isinstance(self._set_state, Callable):
-            await self._set_state(False)
+        await self._set(False)
 
     async def async_added_to_hass(self) -> None:
         self._device.register_state_update_callback(self.state_updated, self._prop_name)

@@ -861,6 +861,9 @@ class EFBLEConfigFlow(ConfigFlow, domain=DOMAIN):
             device.set_connection_state(ConnectionState.ERROR_TIMEOUT, e)
             conn_state = device.connection_state
 
+        if conn_state is ConnectionState.AUTHENTICATED:
+            await self._wait_for_extra_batteries(device)
+
         self._finalizing = True
         await device.disconnect()
 
@@ -889,6 +892,26 @@ class EFBLEConfigFlow(ConfigFlow, domain=DOMAIN):
         if error is not None:
             return {"base": error}
         return {}
+
+    @staticmethod
+    async def _wait_for_extra_batteries(device: eflib.DeviceBase) -> None:
+        """
+        Give a device that reports its extra batteries late a moment to do so
+
+        The connection test disconnects as soon as the login finishes, which can be a few
+        milliseconds before the first battery record arrives. The extra batteries are
+        picked from what the device has reported by then, so such a device would miss
+        them depending on which packet came first. Devices opt in with
+        `EXTRA_BATTERY_DETECT_TIMEOUT` (seconds); the wait ends as soon as one shows up
+        """
+        timeout = getattr(device, "EXTRA_BATTERY_DETECT_TIMEOUT", 0.0)
+        slots = extra_battery_indices(device)
+        if not timeout or not slots:
+            return
+        with suppress(TimeoutError):
+            async with asyncio.timeout(timeout):
+                while not _find_enabled_batteries(device, slots):
+                    await asyncio.sleep(0.25)
 
     def _get_auth_translation_from_exc(self, exc: Exception):
         error = None

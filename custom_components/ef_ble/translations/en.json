@@ -4,7 +4,15 @@
       "already_configured": "Device is already configured",
       "not_supported": "Device is not supported",
       "no_devices_found": "No supported EcoFlow devices found. Make sure your device is not connected to the EcoFlow app via Bluetooth.",
-      "reconfigure_successful": "Reconfiguration was successful"
+      "reconfigure_successful": "Reconfiguration was successful",
+      "replace_successful": "The device was replaced. The integration is reloading with the new unit.",
+      "no_matching_devices": "No new unit of the same model was found. Make sure it is powered on, not connected to the EcoFlow app over Bluetooth, and not already set up here.\n\nSkipped:\n{skipped}",
+      "old_unit_unknown": "The unit being replaced has no known serial number or user ID, so its entities can't be moved. Reload the integration while the unit is reachable and try again.",
+      "same_unit": "That unit is already set up at this address.",
+      "device_conflict": "A device for the new unit already exists. Remove the new unit from the integration, then try again.",
+      "entity_conflict": "Entities for the new unit already exist. Remove the new unit from the integration, then try again.",
+      "replace_unload_failed": "The current device could not be unloaded. Try again, or restart Home Assistant.",
+      "replace_failed": "Replacing the device failed and the changes were undone. See the Home Assistant log for details."
     },
     "error": {
       "cannot_connect": "Cannot connect",
@@ -25,7 +33,8 @@
       "bt_not_found": "Device was not found - try refreshing the bluetooth integration if this error occurs repeatedly",
       "bt_general_error": "Could not connect to the device - see the logs for more details",
       "error_try_refresh": "Device disconnected before it could authenticate - check logs for more info",
-      "error_try_refresh_unsupported": "Device disconnected before it could authenticate - try changing packet version. If that does not help and resubmitting after reloading does not work, this device probably uses different auth procedure and has to be reverse engineered."
+      "error_try_refresh_unsupported": "Device disconnected before it could authenticate - try changing packet version. If that does not help and resubmitting after reloading does not work, this device probably uses different auth procedure and has to be reverse engineered.",
+      "backup_not_confirmed": "Confirm that you have made a backup before replacing the device."
     },
     "step": {
       "bluetooth_confirm": {
@@ -206,9 +215,30 @@
         }
       },
       "reconfigure": {
+        "title": "Reconfigure device",
+        "menu_options": {
+          "reconfigure_settings": "Change settings",
+          "replace_device": "Replace this device with a new unit"
+        }
+      },
+      "reconfigure_settings": {
         "data": {
           "user_id": "EcoFlow User ID",
           "extra_battery": "Enabled Extra Batteries"
+        }
+      },
+      "replace_device": {
+        "title": "Replace {name}",
+        "description": "Pick the new unit. Only units of the same model that are not set up yet are listed. All entities, history, statistics and automations of {name} carry over to the new unit.\n\nThe new unit must be bound to the same EcoFlow account (User ID) as the old one, and must not be connected to the EcoFlow app over Bluetooth. If it is already set up here, remove it first and then run this again.",
+        "data": {
+          "address": "New BLE device"
+        }
+      },
+      "replace_confirm": {
+        "title": "Replace {old_name}",
+        "description": "{old_name} will be replaced by {new_name}. The entities keep their names and history. {note}Settings stored on the unit itself, such as charge limits, are not copied.\n\n**Back up Home Assistant before you continue.** Replacing a device rewrites the device and entity registries, and that can't be undone from here.\n\nSubmitting logs in to the new unit with the same EcoFlow User ID to check that it is bound to your account. Nothing is changed unless that works.",
+        "data": {
+          "backup_confirmed": "I have made a backup of Home Assistant"
         }
       },
       "connect": {
@@ -587,6 +617,67 @@
       "ac_input_current": {
         "name": "AC Input Current"
       },
+      "dc_input_port_minimum_voltage": {
+        "name": "DC Input Port Minimum Voltage"
+      },
+      "dc_input_port_2_minimum_voltage": {
+        "name": "DC Input Port (2) Minimum Voltage"
+      },
+      "dc_input_port_3_minimum_voltage": {
+        "name": "DC Input Port (3) Minimum Voltage"
+      },
+      "dc_input_port_cable_length": {
+        "name": "DC Input Port Cable Length"
+      },
+      "dc_input_port_2_cable_length": {
+        "name": "DC Input Port (2) Cable Length"
+      },
+      "dc_input_port_3_cable_length": {
+        "name": "DC Input Port (3) Cable Length"
+      },
+      "ac_power_supply_mode": {
+        "name": "AC Power Supply Mode",
+        "state": {
+          "unknown": "Unknown",
+          "prioritize_grid": "Prioritize Grid",
+          "prioritize_battery": "Prioritize Battery"
+        }
+      },
+      "dc_12_24_output_watt": {
+        "name": "DC 12/24 Output Watt"
+      },
+      "dc_12_24_output_volt": {
+        "name": "DC 12/24 Output Volt"
+      },
+      "dc_12_24_output_amp": {
+        "name": "DC 12/24 Output Amp"
+      },
+      "dc_48v_output_port_1_watt": {
+        "name": "DC 48V Output Port (1) Watt"
+      },
+      "dc_48v_output_port_1_amp": {
+        "name": "DC 48V Output Port (1) Amp"
+      },
+      "dc_48v_output_port_3_watt": {
+        "name": "DC 48V Output Port (3) Watt"
+      },
+      "dc_48v_output_port_3_amp": {
+        "name": "DC 48V Output Port (3) Amp"
+      },
+      "dc_48v_output_port_5_watt": {
+        "name": "DC 48V Output Port (5) Watt"
+      },
+      "dc_48v_output_port_5_amp": {
+        "name": "DC 48V Output Port (5) Amp"
+      },
+      "dc_output_voltage": {
+        "name": "DC Output Voltage",
+        "state": {
+          "unknown": "Unknown",
+          "v12": "12V",
+          "v24": "24V"
+        }
+      },
       "ac_output_power": {
         "name": "AC Output Power"
       },
@@ -674,11 +765,26 @@
       "cell_temperature": {
         "name": "Cell Temperature"
       },
+      "battery_capacity": {
+        "name": "Battery Capacity"
+      },
       "max_cell_voltage": {
         "name": "Max Cell Voltage"
       },
       "min_cell_voltage": {
         "name": "Min Cell Voltage"
+      },
+      "battery_current": {
+        "name": "Battery Current"
+      },
+      "battery_cycles": {
+        "name": "Battery Cycles"
+      },
+      "mos_temperature": {
+        "name": "MOS Temperature"
+      },
+      "time_to_full": {
+        "name": "Time To Full"
       },
       "dc_port_input_power": {
         "name": "DC Port Input Power"
@@ -817,6 +923,9 @@
       },
       "wifi_rssi": {
         "name": "WiFi RSSI"
+      },
+      "wifi_snr": {
+        "name": "WiFi SNR"
       },
       "grid_voltage": {
         "name": "Grid Voltage"
@@ -1130,6 +1239,12 @@
       "battery_charge_limit_min": {
         "name": "Battery Discharge Limit"
       },
+      "ac_input_current": {
+        "name": "AC Input Current"
+      },
+      "ac_charging_current": {
+        "name": "AC Charging Current"
+      },
       "ac_charging_speed": {
         "name": "AC Charging Speed"
       },
@@ -1228,6 +1343,42 @@
       },
       "usb_ports": {
         "name": "USB Ports"
+      },
+      "dc_input_port": {
+        "name": "DC Input Port"
+      },
+      "dc_input_port_2": {
+        "name": "DC Input Port (2)"
+      },
+      "dc_input_port_3": {
+        "name": "DC Input Port (3)"
+      },
+      "ac_battery_charging": {
+        "name": "AC Battery Charging"
+      },
+      "ac_output_port": {
+        "name": "AC Output Port"
+      },
+      "dc_output_port": {
+        "name": "DC 12/24 Output Port"
+      },
+      "dc_48v_output_port_1": {
+        "name": "DC 48V Output Port (1)"
+      },
+      "dc_48v_output_port_2": {
+        "name": "DC 48V Output Port (2)"
+      },
+      "dc_48v_output_port_3": {
+        "name": "DC 48V Output Port (3)"
+      },
+      "dc_48v_output_port_4": {
+        "name": "DC 48V Output Port (4)"
+      },
+      "dc_48v_output_port_5": {
+        "name": "DC 48V Output Port (5)"
+      },
+      "dc_48v_output_port_6": {
+        "name": "DC 48V Output Port (6)"
       },
       "ac_ports_2": {
         "name": "AC Ports (2)"

@@ -176,6 +176,9 @@
       "wifi_rssi": {
         "default": "mdi:wifi"
       },
+      "wifi_snr": {
+        "default": "mdi:wifi"
+      },
       "grid_frequency": {
         "default": "mdi:cosine-wave"
       },
@@ -354,6 +357,78 @@
         "state": {
           "off": "mdi:battery-off-outline"
         }
+      },
+      "dc_input_port": {
+        "default": "mdi:power-plug",
+        "state": {
+          "off": "mdi:power-plug-off"
+        }
+      },
+      "dc_input_port_2": {
+        "default": "mdi:power-plug",
+        "state": {
+          "off": "mdi:power-plug-off"
+        }
+      },
+      "dc_input_port_3": {
+        "default": "mdi:power-plug",
+        "state": {
+          "off": "mdi:power-plug-off"
+        }
+      },
+      "ac_output_port": {
+        "default": "mdi:power-plug",
+        "state": {
+          "off": "mdi:power-plug-off"
+        }
+      },
+      "dc_output_port": {
+        "default": "mdi:power-plug",
+        "state": {
+          "off": "mdi:power-plug-off"
+        }
+      },
+      "dc_48v_output_port_1": {
+        "default": "mdi:power-plug",
+        "state": {
+          "off": "mdi:power-plug-off"
+        }
+      },
+      "dc_48v_output_port_2": {
+        "default": "mdi:power-plug",
+        "state": {
+          "off": "mdi:power-plug-off"
+        }
+      },
+      "dc_48v_output_port_3": {
+        "default": "mdi:power-plug",
+        "state": {
+          "off": "mdi:power-plug-off"
+        }
+      },
+      "dc_48v_output_port_4": {
+        "default": "mdi:power-plug",
+        "state": {
+          "off": "mdi:power-plug-off"
+        }
+      },
+      "dc_48v_output_port_5": {
+        "default": "mdi:power-plug",
+        "state": {
+          "off": "mdi:power-plug-off"
+        }
+      },
+      "dc_48v_output_port_6": {
+        "default": "mdi:power-plug",
+        "state": {
+          "off": "mdi:power-plug-off"
+        }
+      },
+      "ac_battery_charging": {
+        "default": "mdi:power-plug",
+        "state": {
+          "off": "mdi:power-plug-off"
+        }
       }
     },
     "select": {
@@ -469,6 +544,12 @@
       },
       "discharging_power_limit": {
         "default": "mdi:battery-arrow-down"
+      },
+      "ac_input_current": {
+        "default": "mdi:current-ac"
+      },
+      "ac_charging_current": {
+        "default": "mdi:current-ac"
       }
     },
     "climate": {
