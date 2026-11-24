@@ -81,6 +81,18 @@ def battery_name_from_sn(sn: str | None) -> str:
     return "Extra Battery"
 
 
+def battery_label_from_device(device: "DeviceBase", index: int) -> str:
+    """
+    How an extra battery is numbered in names: its slot, unless the device labels them
+
+    A device can define `battery_label(index)` to number its batteries differently, like
+    the Power Hub, whose batteries are named after the bus port they sit on
+    """
+    if callable(label := getattr(device, "battery_label", None)):
+        return label(index)
+    return str(index)
+
+
 def battery_name_from_device(device: "DeviceBase", index: int) -> str:
     return getattr(
         device,

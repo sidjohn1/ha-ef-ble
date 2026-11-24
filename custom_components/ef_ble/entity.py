@@ -10,7 +10,10 @@ from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 
 from .const import DOMAIN, MANUFACTURER
 from .eflib import DeviceBase
-from .eflib.device_mappings import battery_name_from_device
+from .eflib.device_mappings import (
+    battery_label_from_device,
+    battery_name_from_device,
+)
 from .registry import async_get_device
 
 
@@ -119,7 +122,10 @@ class EcoflowBatteryAddonEntity(EcoflowEntity):
             identifiers={
                 (DOMAIN, f"{self._device.address}_battery_{self._battery_index}"),
             },
-            name=f"{self._device.name} Extra Battery {self._battery_index}",
+            name=(
+                f"{self._device.name} Extra Battery "
+                f"{battery_label_from_device(self._device, self._battery_index)}"
+            ),
             manufacturer=MANUFACTURER,
             model=battery_model,
             serial_number=battery_sn,

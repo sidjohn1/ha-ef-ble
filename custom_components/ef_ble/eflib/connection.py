@@ -18,7 +18,7 @@ import ecdsa
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.backends.device import BLEDevice
-from bleak.exc import BleakError
+from bleak.exc import BleakError, BleakGATTProtocolError
 from bleak_retry_connector import (
     MAX_CONNECT_ATTEMPTS,
     BleakNotFoundError,
@@ -30,6 +30,7 @@ from . import keydata
 from .encryption import EncryptionStrategy, Type1Encryption, Type7Encryption
 from .exceptions import (
     AuthErrors,
+    CommandRejectedError,
     ConnectionTimeout,
     FailedToAuthenticate,
     MaxConnectionAttemptsReached,
@@ -82,6 +83,11 @@ def _combine_state(
     prop: cached_property[bool], states: "Collection[ConnectionState | str]"
 ):
     return cached_property(lambda self: prop.__get__(self) or self in states)
+
+
+def _is_write_refused(err: BaseException) -> bool:
+    """Whether a failed write is the device's GATT "insufficient resource" reply"""
+    return isinstance(err, BleakGATTProtocolError) and "nsufficient" in str(err)
 
 
 class ConnectionState(StrEnum):
@@ -269,6 +275,9 @@ class Connection:
         # Both default to the long-standing behaviour; see `DeviceBase.WRITE_WITH_RESPONSE`
         # and `DeviceBase.LOGIN_WITH_USER_ID`
         self._force_write_with_response = force_write_with_response
+        # One write at a time: the replies to the device's updates are sent as background
+        # tasks and can otherwise overlap a command, which the device may refuse
+        self._write_lock = asyncio.Lock()
         self._user_id_login = user_id_login
         self._auth_reply_cmd_id = 0x36 if user_id_login else 0x86
         self._auth_token_lowercase = auth_token_lowercase
@@ -1431,9 +1440,10 @@ class Connection:
         ) and wait_for_response:
             await self.send_request(to_send, raise_on_failure=raise_on_failure)
         elif self._client is not None and self._client.is_connected:
-            await self._client.write_gatt_char(
-                self._write_characteristic, bytearray(to_send), response=False
-            )
+            async with self._write_lock:
+                await self._client.write_gatt_char(
+                    self._write_characteristic, bytearray(to_send), response=False
+                )
         elif raise_on_failure:
             raise NotConnectedError("Cannot send command: device is not connected")
 
@@ -1445,7 +1455,10 @@ class Connection:
         err = None
         for retry in range(4):
             try:
-                await self._send_request(send_data, raise_on_failure=raise_on_failure)
+                async with self._write_lock:
+                    await self._send_request(
+                        send_data, raise_on_failure=raise_on_failure
+                    )
             except Exception as e:
                 if self._client is None or not self._client.is_connected:
                     # The BLE link dropped mid-request - e.g. BlueZ raising "Remote peer
@@ -1482,6 +1495,20 @@ class Connection:
 
         if err is not None:
             await self.add_error(err)
+            if _is_write_refused(err) and self._client is not None:
+                # The device keeps refusing writes (GATT "insufficient resource") while
+                # the link still looks up. It only recovers once the link is reset, which
+                # otherwise waits for more failed commands, so reset it now
+                self._logger.warning(
+                    "Device refused writes for several seconds (%s); reconnecting", err
+                )
+                self._set_state(ConnectionState.ERROR_TOO_MANY_ERRORS, err)
+                await self._disconnect_client()
+                if raise_on_failure:
+                    raise CommandRejectedError(
+                        "The device is not accepting commands; reconnecting"
+                    ) from err
+                return
             if raise_on_failure:
                 # Retries exhausted while still nominally connected - the command never
                 # reached the device, so surface it instead of reporting success

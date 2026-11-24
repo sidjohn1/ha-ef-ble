@@ -132,6 +132,9 @@ def shp2_channel(
 _BINARY_SENSORS: Final[dict[str, BinarySensorEntityDescription]] = {
     "error_happened": problem("error", entity_category=EntityCategory.DIAGNOSTIC),
     "plugged_in_ac": plug(),
+    "low_consumption_mode": EcoflowBinarySensorEntityDescription(
+        key="", entity_category=EntityCategory.DIAGNOSTIC
+    ),
     "battery_connected": connectivity(),
     "solar_connected": connectivity(),
     "fan_running": _make_desc(

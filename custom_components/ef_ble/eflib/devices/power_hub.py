@@ -25,6 +25,7 @@ from ..model import (
     PowerHubDcOutData,
     PowerHubMpptData,
     PowerHubMpptPortData,
+    PowerHubSystemData,
 )
 from ..packet import Packet
 from ..props import Field, RawDataProps, field_group
@@ -35,6 +36,7 @@ from ..props.transforms import pdiv
 bms = dataclass_attr_mapper(PowerHubBmsData)
 mppt = dataclass_attr_mapper(PowerHubMpptData)
 dcin = dataclass_attr_mapper(PowerHubDcInData)
+system = dataclass_attr_mapper(PowerHubSystemData)
 mppt_ports = dataclass_attr_mapper(PowerHubMpptPortData)
 ac = dataclass_attr_mapper(PowerHubAcData)
 dc_out = dataclass_attr_mapper(PowerHubDcOutData)
@@ -50,15 +52,6 @@ class AcPowerSupplyMode(IntFieldValue):
 
     PRIORITIZE_GRID = 1
     PRIORITIZE_BATTERY = 2
-
-
-class DcOutputVoltage(IntFieldValue):
-    """The app's "DC output voltage" selection"""
-
-    UNKNOWN = -1
-
-    V12 = 0
-    V24 = 1
 
 
 # The hub acknowledges a command it took within about 2 s (5 s when the first Bluetooth
@@ -93,8 +86,8 @@ _MODULE_DETECT_TIMEOUT = 5.0
 
 # Each 48 V output module (`0x12`) has two ports and sits in one of the hub's module slots
 # (1 to 3). Its slot is its `dsrc`/`ddst` address and its last byte in the module
-# directory. The ports are numbered by slot: slot 1 has ports 1 and 2, slot 2 has 3 and 4
-# and slot 3 has 5 and 6 (the app calls each module's two ports "01" and "02")
+# directory. Each module sits on one of the hub's three battery buses (BATTERY 1 to 3) and its
+# `dsrc` is the bus number, so its ports are named by bus and port: bus 2's second port is "2-2" (the app calls each module's two ports "01" and "02")
 _DC_48V_SLOTS = 3
 
 # The 48 V output module (`0x12`) takes one command per port and direction in its `0x15`
@@ -181,6 +174,9 @@ class Device(DeviceBase, RawDataProps):
     # The battery records come a moment after the login, so the setup flow waits for one
     # (up to the time `_track_battery_slots` allows) before it picks the extra batteries
     EXTRA_BATTERY_DETECT_TIMEOUT = 5.0
+    # The packs report one after the other, up to a second apart (three packs were seen
+    # 0.3 s apart), so the setup flow keeps listening a little after the first one
+    EXTRA_BATTERY_SETTLE_TIME = 2.0
 
     battery_level = raw_field(bms.soc)
     battery_charge_limit_max = raw_field(bms.charge_limit_max)
@@ -190,22 +186,26 @@ class Device(DeviceBase, RawDataProps):
     ac_input_power = raw_field(ac.input_power)
     ac_output_power = raw_field(ac.output_power)
     # The DC 12/24 output port's own readings (one port, set to 12 V or 24 V)
-    dc_12_24_output_watt = raw_field(dc_out.power)
-    dc_12_24_output_volt = raw_field(dc_out.measured_voltage, millivolts_to_volts)
-    dc_12_24_output_amp = raw_field(dc_out.measured_current, pdiv(1000, 3))
+    dc_12_24_output_port_power = raw_field(dc_out.power)
+    dc_12_24_output_port_voltage = raw_field(
+        dc_out.measured_voltage, millivolts_to_volts
+    )
+    dc_12_24_output_port_current = raw_field(dc_out.measured_current, pdiv(1000, 3))
     input_power = Field[int]()
     output_power = Field[int]()
 
     battery_voltage = raw_field(mppt.battery_voltage, millivolts_to_volts)
     battery_current = raw_field(mppt.battery_current, pdiv(1000, 3))
-    pv_voltage_1 = raw_field(mppt.pv_voltage_1, millivolts_to_volts)
-    pv_current_1 = raw_field(mppt.pv_current_1, pdiv(1000, 3))
-    pv_power_1 = raw_field(mppt.pv_power_1)
-    pv_voltage_2 = raw_field(mppt.pv_voltage_2, millivolts_to_volts)
-    pv_current_2 = raw_field(mppt.pv_current_2, pdiv(1000, 3))
-    pv_power_2 = raw_field(mppt.pv_power_2)
-    pv_heatsink_temperature_1 = raw_field(mppt.heatsink_temperature_1)
-    pv_heatsink_temperature_2 = raw_field(mppt.heatsink_temperature_2)
+    # The two MPPT inputs are DC input ports 2 and 3 (port 1 is the alternator input):
+    # with solar on port 2 only, the record's first input carried the power
+    dc_input_port_2_voltage = raw_field(mppt.pv_voltage_1, millivolts_to_volts)
+    dc_input_port_2_current = raw_field(mppt.pv_current_1, pdiv(1000, 3))
+    dc_input_port_2_power = raw_field(mppt.pv_power_1)
+    dc_input_port_3_voltage = raw_field(mppt.pv_voltage_2, millivolts_to_volts)
+    dc_input_port_3_current = raw_field(mppt.pv_current_2, pdiv(1000, 3))
+    dc_input_port_3_power = raw_field(mppt.pv_power_2)
+    dc_input_port_2_heatsink_temperature = raw_field(mppt.heatsink_temperature_1)
+    dc_input_port_3_heatsink_temperature = raw_field(mppt.heatsink_temperature_2)
     pcb_temperature = raw_field(mppt.pcb_temperature)
 
     # Port switches, named like the other devices. The app calls DC input port 1 the
@@ -213,9 +213,18 @@ class Device(DeviceBase, RawDataProps):
     # the app's "AC charging" switch, which allows charging the batteries from AC.
     # DC input port 1 and AC battery charging are backed by "disabled" flags (0 means
     # on), ports 2 and 3 by "enabled" flags (1 means on)
+    dc_input_port_1_voltage = raw_field(dcin.voltage, millivolts_to_volts)
+    dc_input_port_1_current = raw_field(dcin.current, pdiv(1000, 3))
+    dc_input_port_1_power = raw_field(dcin.power)
+    low_consumption_mode = raw_field(system.low_consumption, lambda x: x == 1)
     dc_input_port = raw_field(dcin.port_disabled, lambda x: x == 0)
     dc_input_port_2 = raw_field(mppt_ports.port_2_enabled, lambda x: x == 1)
     dc_input_port_3 = raw_field(mppt_ports.port_3_enabled, lambda x: x == 1)
+    # The AC input voltage drops to 0 within a second of unplugging, with or without
+    # AC charging on (seen at 464 W and idle), and reads the grid's voltage otherwise,
+    # so anything above a few volts means the input is live. The reading comes from the
+    # AC module's record, which only arrives while the module is awake
+    plugged_in_ac = raw_field(ac.input_voltage, lambda mv: mv > 20_000)
     ac_battery_charging = raw_field(ac.battery_charging_disabled, lambda x: x == 0)
     # The AC output is on while it has a voltage, and the DC marker reads 0 while it is on
     ac_output_port = raw_field(ac.output_voltage, lambda x: x > 0)
@@ -232,22 +241,21 @@ class Device(DeviceBase, RawDataProps):
     dc_input_port_3_cable_length = raw_field(mppt_ports.port_3_cable_length, hundredths)
     # Read-only settings of the AC and DC outputs the app shows (diagnostic sensors)
     ac_power_supply_mode = raw_field(ac.power_supply_mode, AcPowerSupplyMode.from_value)
-    dc_output_voltage = raw_field(dc_out.output_voltage, DcOutputVoltage.from_value)
     # The 48 V output ports, two per module, numbered by module slot (see
     # `_DC_48V_SLOTS`). Only the ports of modules the hub lists get an entity
-    dc_48v_output_port_1 = Field[bool]()
-    dc_48v_output_port_2 = Field[bool]()
-    dc_48v_output_port_3 = Field[bool]()
-    dc_48v_output_port_4 = Field[bool]()
-    dc_48v_output_port_5 = Field[bool]()
-    dc_48v_output_port_6 = Field[bool]()
-    # Readings of the first port of each module (the app's "01"), so ports 1, 3 and 5
-    dc_48v_output_port_1_watt = Field[int]()
-    dc_48v_output_port_1_amp = Field[float]()
-    dc_48v_output_port_3_watt = Field[int]()
-    dc_48v_output_port_3_amp = Field[float]()
-    dc_48v_output_port_5_watt = Field[int]()
-    dc_48v_output_port_5_amp = Field[float]()
+    dc_48v_output_port_1_1 = Field[bool]()
+    dc_48v_output_port_1_2 = Field[bool]()
+    dc_48v_output_port_2_1 = Field[bool]()
+    dc_48v_output_port_2_2 = Field[bool]()
+    dc_48v_output_port_3_1 = Field[bool]()
+    dc_48v_output_port_3_2 = Field[bool]()
+    # Readings of the first port of each module (the app's "01")
+    dc_48v_output_port_1_1_power = Field[int]()
+    dc_48v_output_port_1_1_current = Field[float]()
+    dc_48v_output_port_2_1_power = Field[int]()
+    dc_48v_output_port_2_1_current = Field[float]()
+    dc_48v_output_port_3_1_power = Field[int]()
+    dc_48v_output_port_3_1_current = Field[float]()
     ac_charging_current = raw_field(ac.ac_charging_current)
     ac_input_current = raw_field(ac.ac_input_current)
     dc_output_port = Field[bool]()
@@ -303,6 +311,9 @@ class Device(DeviceBase, RawDataProps):
         _BATTERY_SLOTS,
         name_template="battery_{n}_mos_temperature",
     )
+    # Minutes of battery left at the current net discharge, from the aggregate battery
+    # record; left out while charging (`charge_state` 2), when the field isn't a runtime
+    battery_time_remaining = Field[int]()
     battery_time_to_full = field_group(
         lambda _: Field[int](), _BATTERY_SLOTS, name_template="battery_{n}_time_to_full"
     )
@@ -689,44 +700,42 @@ class Device(DeviceBase, RawDataProps):
         )
         self._dc_48v_primed.add(slot)
 
-    async def _set_dc_48v_port(self, port: int, enabled: bool) -> None:
-        slot, place = divmod(port - 1, 2)
-        slot += 1
+    async def _set_dc_48v_port(self, slot: int, place: int, enabled: bool) -> None:
         await self._apply_setting(
-            f"DC 48V Output Port ({port})",
+            f"DC 48V Output Port ({slot}-{place})",
             0x12,
             0x15,
-            b"\xff" + bytes([_DC_48V_PORT_CODES[(place + 1, enabled)]]) + b"\x00\x00",
-            lambda: getattr(self, f"dc_48v_output_port_{port}") == enabled,
+            b"\xff" + bytes([_DC_48V_PORT_CODES[(place, enabled)]]) + b"\x00\x00",
+            lambda: getattr(self, f"dc_48v_output_port_{slot}_{place}") == enabled,
             cmd_set=0x12,
             follow_up=False,
             ddst=slot,
             prelude=lambda: self._prime_dc_48v_module(slot),
         )
 
-    @controls.switch(dc_48v_output_port_1)
-    async def enable_dc_48v_output_port_1(self, enabled: bool):
-        await self._set_dc_48v_port(1, enabled)
+    @controls.switch(dc_48v_output_port_1_1)
+    async def enable_dc_48v_output_port_1_1(self, enabled: bool):
+        await self._set_dc_48v_port(1, 1, enabled)
 
-    @controls.switch(dc_48v_output_port_2)
-    async def enable_dc_48v_output_port_2(self, enabled: bool):
-        await self._set_dc_48v_port(2, enabled)
+    @controls.switch(dc_48v_output_port_1_2)
+    async def enable_dc_48v_output_port_1_2(self, enabled: bool):
+        await self._set_dc_48v_port(1, 2, enabled)
 
-    @controls.switch(dc_48v_output_port_3)
-    async def enable_dc_48v_output_port_3(self, enabled: bool):
-        await self._set_dc_48v_port(3, enabled)
+    @controls.switch(dc_48v_output_port_2_1)
+    async def enable_dc_48v_output_port_2_1(self, enabled: bool):
+        await self._set_dc_48v_port(2, 1, enabled)
 
-    @controls.switch(dc_48v_output_port_4)
-    async def enable_dc_48v_output_port_4(self, enabled: bool):
-        await self._set_dc_48v_port(4, enabled)
+    @controls.switch(dc_48v_output_port_2_2)
+    async def enable_dc_48v_output_port_2_2(self, enabled: bool):
+        await self._set_dc_48v_port(2, 2, enabled)
 
-    @controls.switch(dc_48v_output_port_5)
-    async def enable_dc_48v_output_port_5(self, enabled: bool):
-        await self._set_dc_48v_port(5, enabled)
+    @controls.switch(dc_48v_output_port_3_1)
+    async def enable_dc_48v_output_port_3_1(self, enabled: bool):
+        await self._set_dc_48v_port(3, 1, enabled)
 
-    @controls.switch(dc_48v_output_port_6)
-    async def enable_dc_48v_output_port_6(self, enabled: bool):
-        await self._set_dc_48v_port(6, enabled)
+    @controls.switch(dc_48v_output_port_3_2)
+    async def enable_dc_48v_output_port_3_2(self, enabled: bool):
+        await self._set_dc_48v_port(3, 2, enabled)
 
     def absent_entity_keys(self) -> set[str]:
         """
@@ -734,16 +743,16 @@ class Device(DeviceBase, RawDataProps):
         it connected (see `wait_for_initialization`)
         """
         absent = {
-            f"dc_48v_output_port_{port}"
+            f"dc_48v_output_port_{slot}_{place}"
             for slot in range(1, _DC_48V_SLOTS + 1)
             if slot not in self._dc_48v_slots
-            for port in (2 * slot - 1, 2 * slot)
+            for place in (1, 2)
         }
         absent |= {
-            f"dc_48v_output_port_{2 * slot - 1}_{reading}"
+            f"dc_48v_output_port_{slot}_1_{reading}"
             for slot in range(1, _DC_48V_SLOTS + 1)
             if slot not in self._dc_48v_slots
-            for reading in ("watt", "amp")
+            for reading in ("power", "current")
         }
         return absent
 
@@ -774,11 +783,12 @@ class Device(DeviceBase, RawDataProps):
             return
         for place in range(2):
             self.set_value(
-                f"dc_48v_output_port_{2 * slot - 1 + place}", bool(states >> place & 1)
+                f"dc_48v_output_port_{slot}_{place + 1}", bool(states >> place & 1)
             )
-        port = 2 * slot - 1
-        self.set_value(f"dc_48v_output_port_{port}_watt", data.port_1_power)
-        self.set_value(f"dc_48v_output_port_{port}_amp", data.port_1_current / 1000)
+        self.set_value(f"dc_48v_output_port_{slot}_1_power", data.port_1_power)
+        self.set_value(
+            f"dc_48v_output_port_{slot}_1_current", data.port_1_current / 1000
+        )
         self._update_power_totals()
 
     def _read_module_directory(self, payload: bytes) -> None:
@@ -824,6 +834,11 @@ class Device(DeviceBase, RawDataProps):
                 self.set_value(field, None)
         self._notify_updated()
 
+    @staticmethod
+    def battery_label(index: int) -> str:
+        """Name of a battery by hub bus and slot on the bus: pack 6 is bus 2, slot 3"""
+        return f"({(index - 1) // 3 + 1}-{(index - 1) % 3 + 1})"
+
     def _battery_slot(self, dsrc: int, sn: str) -> int | None:
         """The pack number (1 to 9) of the battery that sent a record, if there is room"""
         group, place = dsrc >> 4, dsrc & 0x0F
@@ -842,25 +857,29 @@ class Device(DeviceBase, RawDataProps):
         """
         Add up the figures the app shows as "Input" and "Output"
 
-        Input is the AC input plus the two solar inputs, output the AC output plus the DC
+        Input is the AC input plus the three DC inputs, output the AC output plus the DC
         outputs (the 12/24 V port and the 48 V ports). Checked on a hub with AC input and
         DC output only, and with a load on 48 V port 1 (the app's total and DC output
-        both read the port's 27 W). Power coming in through the alternator port isn't included: no field for it
-        has been identified
+        both read the port's 27 W)
         """
         for total, parts in (
             (
                 Device.input_power,
-                (self.ac_input_power, self.pv_power_1, self.pv_power_2),
+                (
+                    self.ac_input_power,
+                    self.dc_input_port_1_power,
+                    self.dc_input_port_2_power,
+                    self.dc_input_port_3_power,
+                ),
             ),
             (
                 Device.output_power,
                 (
                     self.ac_output_power,
-                    self.dc_12_24_output_watt,
-                    self.dc_48v_output_port_1_watt,
-                    self.dc_48v_output_port_3_watt,
-                    self.dc_48v_output_port_5_watt,
+                    self.dc_12_24_output_port_power,
+                    self.dc_48v_output_port_1_1_power,
+                    self.dc_48v_output_port_2_1_power,
+                    self.dc_48v_output_port_3_1_power,
                 ),
             ),
         ):
@@ -886,7 +905,13 @@ class Device(DeviceBase, RawDataProps):
                 if (slot := self._battery_slot(packet.dsrc, sn)) is not None:
                     self._update_battery(slot, sn, battery)
             case (0x03, 0x03, 0x1C):
-                self.update_from_bytes(PowerHubBmsData, packet.payload)
+                bms_data = self.update_from_bytes(PowerHubBmsData, packet.payload)
+                self.set_value(
+                    Device.battery_time_remaining,
+                    None if bms_data.charge_state == 2 else bms_data.remaining_time,
+                )
+            case (0x02, 0x02, 0x04):
+                self.update_from_bytes(PowerHubSystemData, packet.payload)
             case (0x05, 0x05, 0x20):
                 self.update_from_bytes(PowerHubMpptData, packet.payload)
                 self.update_from_bytes(PowerHubMpptPortData, packet.payload)

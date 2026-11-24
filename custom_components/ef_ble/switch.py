@@ -18,7 +18,11 @@ from .deprecated.switches import DEPRECATED_SWITCH_TYPES
 from .description_builder import EntityDescriptionBuilder
 from .eflib import DeviceBase, get_controls
 from .eflib.entity import controls
-from .eflib.exceptions import CommandNotConfirmedError
+from .eflib.exceptions import (
+    CommandNotConfirmedError,
+    CommandRejectedError,
+    NotConnectedError,
+)
 from .entity import DeviceNamedEntity, EcoflowEntity
 
 
@@ -156,7 +160,11 @@ class EcoflowSwitchEntity(EcoflowEntity, SwitchEntity):
             return
         try:
             await self._set_state(state)
-        except CommandNotConfirmedError as err:
+        except (
+            CommandNotConfirmedError,
+            CommandRejectedError,
+            NotConnectedError,
+        ) as err:
             # Show what the device actually reports instead of the state asked for
             self.async_write_ha_state()
             raise HomeAssistantError(str(err)) from err

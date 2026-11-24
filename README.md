@@ -35,7 +35,11 @@ and accessories through **Bluetooth LE**, allowing you to:
 
 ## Supported Devices
 
-> This custom build (v1.4.0, based on upstream v1.3.1) adds introductory Power Hub support
+> [!IMPORTANT]
+> According to agreement with Ecoflow we can't add new devices after release v1.3.0
+> ([details](https://github.com/rabits/ha-ef-ble/discussions/521)).
+>
+> This custom build (v1.4.3, based on upstream v1.3.2) adds introductory Power Hub support
 > and a [Replacing a device](#replacing-a-device) option on top of upstream.
 
 Click on any device below to see available sensors, switches, and controls:
@@ -100,6 +104,10 @@ Click on any device below to see available sensors, switches, and controls:
 | Circuit Status (Each Circuit)      |                                     |                      |                |
 | Channel Type (Each Channel)        |                                     |                      |                |
 | Channel Signal Line (Each Channel) |                                     |                      |                |
+
+> **📝 Note:** Using an ESPHome bluetooth proxy connection with a Smart Home Panel 3 can
+> result in slow performance and dropped packets at this time. Please see the
+> [Issue #221](https://github.com/rabits/ha-ef-ble/issues/221) for tracking.
 
 </details>
 <details>
@@ -345,9 +353,9 @@ Click on any device below to see available sensors, switches, and controls:
 | Battery Level                       | DC Ports       | Max Charge Limit     |
 | Extra Battery Level ¹               | USB Ports      | Min Discharge Limit  |
 | Extra Battery Temperature ¹         | Backup Reserve | AC Charging Speed    |
-| AC Input Power                      |                |                      |
-| AC LV Output Power                  |                |                      |
-| AC HV Output Power                  |                |                      |
+| AC Input Power                      |                | Car Input 12V Charging Current ³ |
+| AC LV Output Power                  |                | Car Input 24V Charging Current ³ |
+| AC HV Output Power                  |                | Car Input 48V Charging Current ³ |
 | DC 12V Output Power                 |                |                      |
 | DC LV Input Power                   |                |                      |
 | DC LV Input State                   |                |                      |
@@ -377,6 +385,7 @@ Click on any device below to see available sensors, switches, and controls:
 
 <sup>¹ Per extra battery (up to 2)</sup>
 <sup>² Includes error code as an extra attribute</sup>
+<sup>³ Limits the current drawn from the car input at that charging voltage; the lower limit can be unlocked in the device options</sup>
 
 > **📝 Note:** Extra batteries are detected when the integration is set up. If you
 > connect or disconnect a battery, you can reconfigure the integration to update
@@ -441,27 +450,29 @@ Click on any device below to see available sensors, switches, and controls:
 | Input Power                                 | AC Battery Charging        |
 | Output Power                                | AC Output Port             |
 | AC Input Power                              | DC 12/24 Output Port       |
-| AC Output Power                             | DC 48V Output Port (1-6)²  |
-| PV (1) / (2) Power                          |                            |
-| DC 12/24 Output Watt                        |                            |
-| DC 48V Output Port (1) / (3) / (5) Watt²    |                            |
+| AC Output Power                             | DC 48V Output Port (1-1) to (3-2)² |
+| DC Input Port (1) / (2) / (3) Power               |                            |
+| DC 12/24 Output Port Power                  |                            |
+| DC 48V Output Port (1-1) / (2-1) / (3-1) Power² |                        |
 | Battery Voltage / Current¹                  |                            |
 | Battery Input / Output Power¹               |                            |
+| Battery Time Remaining                      |                            |
 | AC Input Current¹                           |                            |
-| PV (1) / (2) Voltage / Current¹             |                            |
+| DC Input Port (1) / (2) / (3) Voltage / Current¹  |                            |
 | AC Power Supply Mode¹                       |                            |
-| DC Output Voltage¹                          |                            |
-| DC 12/24 Output Volt / Amp¹                 |                            |
-| DC 48V Output Port (1) / (3) / (5) Amp¹ ²   |                            |
+| Low Consumption Mode (binary)               |                            |
+| AC Plugged In (binary)                      |                            |
+| DC 12/24 Output Port Voltage / Current¹     |                            |
+| DC 48V Output Port (1-1) / (2-1) / (3-1) Current¹ ² |                    |
 | DC Input Port (1-3) Minimum Voltage¹        |                            |
 | DC Input Port (1-3) Cable Length¹           |                            |
 
-**Add-on batteries** (up to 9 slots) get their own device with Battery Level,
+**Add-on batteries** (up to 9, named by hub battery bus and slot, from (1-1) to (3-3)) get their own device with Battery Level,
 Cell Temperature, Capacity, Voltage, Input Power and Output Power, plus Max/Min Cell
 Voltage¹, Current¹, Cycles¹, MOS Temperature¹ and Time To Full¹.
 
 <sup>¹ Disabled by default</sup><br>
-<sup>² Only for 48V modules the hub reports at connection time</sup>
+<sup>² Named by battery bus and port, so (2-1) is the first port of the 48V module on bus 2; only for modules the hub reports at connection time</sup>
 
 The DC 12/24 output lock shown in the EcoFlow app is the same as the *DC 12/24 Output
 Port* switch; the physical button on the unit unlocks it without any command from the app.
@@ -668,24 +679,53 @@ Port* switch; the physical button on the unit unlocks it without any command fro
 
 <br>
 
-| *Sensors*                   | *Switches*  | *Sliders*         |
-|-----------------------------|-------------|-------------------|
-| Battery Level               | AC Ports    | AC Charging Speed |
-| Input Power                 | DC 12V Port | Backup Reserve    |
-| Output Power                |             | Charge Limit      |
-| AC Input Power              |             | Discharge Limit   |
-| AC Input Voltage            |             |                   |
-| AC Input Current            |             |                   |
-| AC Output Power             |             |                   |
-| DC Output Power             |             |                   |
-| USB C Output Power          |             |                   |
-| USB C (2) Output Power      |             |                   |
-| USB A Output Power          |             |                   |
-| USB A (2) Output Power      |             |                   |
-| USB A QC (1) Power          |             |                   |
-| USB A QC (2) Power          |             |                   |
-| Extra Battery Level ¹       |             |                   |
-| Extra Battery Temperature ¹ |             |                   |
+| *Sensors*                           | *Switches*     | *Sliders*                  | *Selects*      |
+|-------------------------------------|----------------|----------------------------|----------------|
+| Battery Level                       | AC Ports       | AC Charging Speed          | Screen Timeout |
+| Main Battery Level                  | DC 12V Port    | Backup Reserve             | Unit Timeout   |
+| Battery Temperature                 | Backup Reserve | Charge Limit               |                |
+| Inverter Temperature                | X-Boost        | Discharge Limit            |                |
+| Input Power                         | AC Always On   | DC Charging Max Amps       |                |
+| Output Power                        | Beeper         | Generator Auto Start Level |                |
+| AC Input Power                      |                | Generator Auto Stop Level  |                |
+| AC Input Voltage                    |                |                            |                |
+| AC Input Current                    |                |                            |                |
+| AC Output Power                     |                |                            |                |
+| DC Output Power                     |                |                            |                |
+| Anderson Out Power                  |                |                            |                |
+| USB C Output Power                  |                |                            |                |
+| USB C (2) Output Power              |                |                            |                |
+| USB A Output Power                  |                |                            |                |
+| USB A (2) Output Power              |                |                            |                |
+| USB A QC (1) Power                  |                |                            |                |
+| USB A QC (2) Power                  |                |                            |                |
+| AC Input Energy                     |                |                            |                |
+| AC Output Energy                    |                |                            |                |
+| DC Input Energy                     |                |                            |                |
+| DC Output Energy                    |                |                            |                |
+| Extra Battery Level ¹               |                |                            |                |
+| Extra Battery Temperature ¹         |                |                            |                |
+| Extra Battery Voltage ¹             |                |                            |                |
+| Extra Battery Input Power ¹         |                |                            |                |
+| Extra Battery Output Power ¹        |                |                            |                |
+| Battery Voltage (disabled)          |                |                            |                |
+| Battery Current (disabled)          |                |                            |                |
+| Battery Input Power (disabled)      |                |                            |                |
+| Battery Output Power (disabled)     |                |                            |                |
+| Max Cell Voltage (disabled)         |                |                            |                |
+| Min Cell Voltage (disabled)         |                |                            |                |
+| Cell Temperature (disabled)         |                |                            |                |
+| State of Health (disabled)          |                |                            |                |
+| Charge Time Remaining (disabled)    |                |                            |                |
+| Discharge Time Remaining (disabled) |                |                            |                |
+| AC Output Voltage (disabled)        |                |                            |                |
+| Inverter DC Temperature (disabled)  |                |                            |                |
+| MPPT Temperature (disabled)         |                |                            |                |
+| MPPT Output Power (disabled)        |                |                            |                |
+| MPPT Output Voltage (disabled)      |                |                            |                |
+| Remaining Capacity (disabled)       |                |                            |                |
+| Full Capacity (disabled)            |                |                            |                |
+| Charge Cycles (disabled)            |                |                            |                |
 
 <sup>¹ Per extra battery (up to 2)</sup>
 
@@ -844,7 +884,7 @@ This integration is available in the default HACS repository.
 2. Go to **Integrations**
 3. Click the **⋮** menu (three dots) in the top right
 4. Select **Custom repositories**
-5. Add this repository URL: `https://github.com/sidjohn1/ha-ef-ble`
+5. Add this repository URL: `https://github.com/rabits/ha-ef-ble`
 6. Select category: **Integration**
 7. Click **Add**
 8. Search for **"EcoFlow BLE"** in HACS
@@ -854,7 +894,7 @@ This integration is available in the default HACS repository.
 ### Method 2: Manual Installation
 
 1. Download the latest release from
-   [GitHub Releases](https://github.com/sidjohn1/ha-ef-ble/releases)
+   [GitHub Releases](https://github.com/rabits/ha-ef-ble/releases)
 2. Extract the `custom_components/ef_ble` folder
 3. Copy it to your Home Assistant `config/custom_components/` directory
 4. Restart Home Assistant
@@ -885,6 +925,53 @@ move to the new unit.
 - Settings stored on the unit itself, such as charge limits, are not copied
 - **Make a Home Assistant backup first.** The flow asks you to confirm it, because the
   change to the device and entity registries can't be undone from the integration
+
+---
+
+## Development
+
+### Reverse Engineering
+
+Curious about how this integration was created? Check out the reverse engineering process:
+**[ef-ble-reverse](https://github.com/rabits/ef-ble-reverse)**
+
+### Contributing
+
+Contributions are welcome! If you'd like to help improve this integration, please read
+**[CONTRIBUTING.md](CONTRIBUTING.md)** first - it covers development setup, running
+tests, code style, and the PR workflow.
+
+Short version:
+
+1. **Open an issue first** to discuss non-trivial changes
+2. Make sure your changes align with the integration's purpose
+3. Submit a pull request with a clear description and, where applicable,
+   tests and README updates
+
+### Requesting Support for New Devices
+
+Have an EcoFlow device that isn't listed in [Supported Devices](#supported-devices)?
+
+**You can help add support!** Starting from version
+[v0.6.0](https://github.com/rabits/ha-ef-ble/releases/tag/v0.6.0), this integration can
+connect to unsupported devices to collect diagnostic data.
+
+**👉 See the
+[Requesting Support for New Devices](https://github.com/rabits/ha-ef-ble/wiki/Requesting-Support-for-New-Devices)
+wiki page** for step-by-step instructions.
+
+The process is straightforward:
+
+1. Add your unsupported device through this integration
+2. Let it collect diagnostic data while using different ports/features
+3. Download and share the diagnostics file (note: may contain personal info - see wiki
+   for privacy options)
+
+> [!IMPORTANT]
+> **Some devices may not be able to provide diagnostics**. This integration works with
+> **most 3rd generation and some 2nd generation devices**. If your device cannot connect
+> for diagnostics collection, please open an issue with your device model and firmware
+> version - adding support is possible but may require additional reverse engineering work.
 
 ---
 

@@ -69,7 +69,11 @@ from .const import (
     NO_PREFERRED_PROXY,
 )
 from .eflib.connection import Connection, ConnectionState
-from .eflib.device_mappings import battery_name_from_device, extra_battery_indices
+from .eflib.device_mappings import (
+    battery_label_from_device,
+    battery_name_from_device,
+    extra_battery_indices,
+)
 from .eflib.exceptions import AuthErrors
 from .eflib.logging_util import LogOptions
 from .eflib.login import EcoFlowLogin, Region
@@ -902,9 +906,14 @@ class EFBLEConfigFlow(ConfigFlow, domain=DOMAIN):
         milliseconds before the first battery record arrives. The extra batteries are
         picked from what the device has reported by then, so such a device would miss
         them depending on which packet came first. Devices opt in with
-        `EXTRA_BATTERY_DETECT_TIMEOUT` (seconds); the wait ends as soon as one shows up
+        `EXTRA_BATTERY_DETECT_TIMEOUT` (seconds) for the first battery to show up.
+
+        Batteries that report separately arrive up to a second or so apart, so a device
+        can also set `EXTRA_BATTERY_SETTLE_TIME` (seconds): the wait then goes on until
+        no further battery has shown up for that long.
         """
         timeout = getattr(device, "EXTRA_BATTERY_DETECT_TIMEOUT", 0.0)
+        settle = getattr(device, "EXTRA_BATTERY_SETTLE_TIME", 0.0)
         slots = extra_battery_indices(device)
         if not timeout or not slots:
             return
@@ -912,6 +921,16 @@ class EFBLEConfigFlow(ConfigFlow, domain=DOMAIN):
             async with asyncio.timeout(timeout):
                 while not _find_enabled_batteries(device, slots):
                     await asyncio.sleep(0.25)
+        if not settle:
+            return
+        loop = asyncio.get_running_loop()
+        found = _find_enabled_batteries(device, slots)
+        deadline = loop.time() + settle
+        while loop.time() < deadline:
+            await asyncio.sleep(0.25)
+            if (now := _find_enabled_batteries(device, slots)) != found:
+                found = now
+                deadline = loop.time() + settle
 
     def _get_auth_translation_from_exc(self, exc: Exception):
         error = None
@@ -1311,7 +1330,7 @@ class _SchemaBuilder:
         )
 
         extra_battery_labels = {
-            i: f"{battery_name_from_device(device, i)} {i}"
+            i: f"{battery_name_from_device(device, i)} {battery_label_from_device(device, i)}"
             for i in available_battery_slots
         }
 

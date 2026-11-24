@@ -13,7 +13,6 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import (
     PERCENTAGE,
-    SIGNAL_STRENGTH_DECIBELS,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     EntityCategory,
     UnitOfElectricCurrent,
@@ -156,6 +155,19 @@ def energy_storage(
     )
 
 
+def charge_capacity(
+    key: str = "", enabled: bool = True, **kwargs: Unpack[_SensorKwargs]
+) -> EcoflowSensorEntityDescription:
+    return EcoflowSensorEntityDescription(
+        key=key,
+        native_unit_of_measurement="mAh",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        entity_registry_enabled_default=enabled,
+        **kwargs,
+    )
+
+
 def voltage(
     key: str = "",
     *,
@@ -229,20 +241,6 @@ def signal_strength(
     return EcoflowSensorEntityDescription(
         key=key,
         native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
-        device_class=SensorDeviceClass.SIGNAL_STRENGTH,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        entity_registry_enabled_default=enabled,
-        **kwargs,
-    )
-
-
-def signal_to_noise(
-    key: str = "", enabled: bool = False, **kwargs: Unpack[_SensorKwargs]
-) -> EcoflowSensorEntityDescription:
-    return EcoflowSensorEntityDescription(
-        key=key,
-        native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS,
         device_class=SensorDeviceClass.SIGNAL_STRENGTH,
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -775,6 +773,16 @@ _SENSORS: Final[dict[str, SensorEntityDescription]] = {
     "ac_inverter_temperature": port_temperature("AC Inverter"),
     "ac_inverter_error_code": port_error_code("AC Inverter"),
     "system_temperature": port_temperature("System"),
+    # Delta Pro
+    "inverter_dc_temperature": port_temperature("Inverter DC"),
+    "mppt_temperature": port_temperature("MPPT"),
+    "mppt_output_power": port_power(
+        "MPPT Output",
+        enabled=False,
+        precision=1,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    "mppt_output_voltage": port_voltage("MPPT Output", precision=1),
     # River 3, Delta 3
     "input_energy": energy(),
     "output_energy": energy(),
@@ -789,6 +797,7 @@ _SENSORS: Final[dict[str, SensorEntityDescription]] = {
     "dc_input_power": power(precision=2),
     "dc_input_energy": energy(),
     "dc_output_power": power(precision=2),
+    "dc_output_energy": energy(),
     "dc12v_output_power": power(precision=2),
     "dc12v_output_energy": energy(),
     "usba_output_power": power(),
@@ -840,6 +849,15 @@ _SENSORS: Final[dict[str, SensorEntityDescription]] = {
     "dc_hv_input_state": enum(options=delta_pro_3.DCPortState),
     "state_of_health": percentage(
         enabled=False, entity_category=EntityCategory.DIAGNOSTIC
+    ),
+    "battery_remaining_capacity": charge_capacity(enabled=False),
+    "battery_full_capacity": charge_capacity(
+        enabled=False, entity_category=EntityCategory.DIAGNOSTIC
+    ),
+    "battery_cycles": raw(
+        enabled=False,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        entity_category=EntityCategory.DIAGNOSTIC,
     ),
     # Smart Generator
     "xt150_battery_level": battery(),
@@ -900,7 +918,6 @@ _SENSORS: Final[dict[str, SensorEntityDescription]] = {
     ),
     # Wave 3
     "wifi_rssi": signal_strength(enabled=False),
-    "wifi_snr": signal_to_noise(enabled=False),
     "ambient_temperature": wave_temperature(),
     "ambient_humidity": humidity(),
     # "operating_mode": enum(options=wave3.OperatingMode),
@@ -943,25 +960,38 @@ _SENSORS: Final[dict[str, SensorEntityDescription]] = {
         enabled=False,
     ),
     # Power Hub
+    "dc_input_port_{n}_power": port_power(
+        "DC Input Port ({n})", precision=1, indexed_range=range(1, 4)
+    ),
+    "dc_input_port_{n}_current": current(
+        precision=2,
+        translation_key="port_current",
+        translation_placeholders={"name": "DC Input Port ({n})"},
+        indexed_range=range(1, 4),
+        enabled=False,
+    ),
+    "dc_input_port_{n}_voltage": voltage(
+        precision=1,
+        translation_key="port_voltage",
+        translation_placeholders={"name": "DC Input Port ({n})"},
+        indexed_range=range(1, 4),
+        enabled=False,
+    ),
+    "battery_time_remaining": duration(),
     "ac_power_supply_mode": enum(
         options=power_hub.AcPowerSupplyMode,
         enabled=False,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
-    "dc_output_voltage": enum(
-        options=power_hub.DcOutputVoltage,
-        enabled=False,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "dc_12_24_output_watt": power(precision=0),
-    "dc_12_24_output_volt": voltage(precision=2, enabled=False),
-    "dc_12_24_output_amp": current(precision=2, enabled=False),
-    "dc_48v_output_port_1_watt": power(precision=0),
-    "dc_48v_output_port_1_amp": current(precision=2, enabled=False),
-    "dc_48v_output_port_3_watt": power(precision=0),
-    "dc_48v_output_port_3_amp": current(precision=2, enabled=False),
-    "dc_48v_output_port_5_watt": power(precision=0),
-    "dc_48v_output_port_5_amp": current(precision=2, enabled=False),
+    "dc_12_24_output_port_power": power(precision=0),
+    "dc_12_24_output_port_voltage": voltage(precision=2, enabled=False),
+    "dc_12_24_output_port_current": current(precision=2, enabled=False),
+    "dc_48v_output_port_1_1_power": power(precision=0),
+    "dc_48v_output_port_1_1_current": current(precision=2, enabled=False),
+    "dc_48v_output_port_2_1_power": power(precision=0),
+    "dc_48v_output_port_2_1_current": current(precision=2, enabled=False),
+    "dc_48v_output_port_3_1_power": power(precision=0),
+    "dc_48v_output_port_3_1_current": current(precision=2, enabled=False),
     "dc_input_port_minimum_voltage": setting_voltage(),
     "dc_input_port_2_minimum_voltage": setting_voltage(),
     "dc_input_port_3_minimum_voltage": setting_voltage(),
@@ -1039,13 +1069,6 @@ _BATTERY_ADDON_SENSORS: Final = {
         entity_category=EntityCategory.DIAGNOSTIC,
         translation_key="battery_current",
     ),
-    "battery_{n}_cycles": EcoflowSensorEntityDescription(
-        key="",
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        entity_registry_enabled_default=False,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        translation_key="battery_cycles",
-    ),
     "battery_{n}_mos_temperature": temperature(
         enabled=False,
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -1058,6 +1081,20 @@ _BATTERY_ADDON_SENSORS: Final = {
     ),
     "battery_{n}_input_power": power(precision=0, translation_key="input_power"),
     "battery_{n}_output_power": power(precision=0, translation_key="output_power"),
+    "battery_{n}_remaining_capacity": charge_capacity(
+        enabled=False, translation_key="battery_remaining_capacity"
+    ),
+    "battery_{n}_full_capacity": charge_capacity(
+        enabled=False,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        translation_key="battery_full_capacity",
+    ),
+    "battery_{n}_cycles": raw(
+        enabled=False,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        translation_key="battery_cycles",
+    ),
 }
 
 

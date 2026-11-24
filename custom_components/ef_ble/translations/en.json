@@ -413,6 +413,9 @@
       "plugged_in_ac": {
         "name": "AC Plugged In"
       },
+      "low_consumption_mode": {
+        "name": "Low Consumption Mode"
+      },
       "battery_connected": {
         "name": "Battery Connected"
       },
@@ -643,40 +646,32 @@
           "prioritize_battery": "Prioritize Battery"
         }
       },
-      "dc_12_24_output_watt": {
-        "name": "DC 12/24 Output Watt"
+      "dc_12_24_output_port_power": {
+        "name": "DC 12/24 Output Port Power"
       },
-      "dc_12_24_output_volt": {
-        "name": "DC 12/24 Output Volt"
+      "dc_12_24_output_port_voltage": {
+        "name": "DC 12/24 Output Port Voltage"
       },
-      "dc_12_24_output_amp": {
-        "name": "DC 12/24 Output Amp"
+      "dc_12_24_output_port_current": {
+        "name": "DC 12/24 Output Port Current"
       },
-      "dc_48v_output_port_1_watt": {
-        "name": "DC 48V Output Port (1) Watt"
+      "dc_48v_output_port_1_1_power": {
+        "name": "DC 48V Output Port (1-1) Power"
       },
-      "dc_48v_output_port_1_amp": {
-        "name": "DC 48V Output Port (1) Amp"
+      "dc_48v_output_port_1_1_current": {
+        "name": "DC 48V Output Port (1-1) Current"
       },
-      "dc_48v_output_port_3_watt": {
-        "name": "DC 48V Output Port (3) Watt"
+      "dc_48v_output_port_2_1_power": {
+        "name": "DC 48V Output Port (2-1) Power"
       },
-      "dc_48v_output_port_3_amp": {
-        "name": "DC 48V Output Port (3) Amp"
+      "dc_48v_output_port_2_1_current": {
+        "name": "DC 48V Output Port (2-1) Current"
       },
-      "dc_48v_output_port_5_watt": {
-        "name": "DC 48V Output Port (5) Watt"
+      "dc_48v_output_port_3_1_power": {
+        "name": "DC 48V Output Port (3-1) Power"
       },
-      "dc_48v_output_port_5_amp": {
-        "name": "DC 48V Output Port (5) Amp"
-      },
-      "dc_output_voltage": {
-        "name": "DC Output Voltage",
-        "state": {
-          "unknown": "Unknown",
-          "v12": "12V",
-          "v24": "24V"
-        }
+      "dc_48v_output_port_3_1_current": {
+        "name": "DC 48V Output Port (3-1) Current"
       },
       "ac_output_power": {
         "name": "AC Output Power"
@@ -704,6 +699,9 @@
       },
       "dc_output_power": {
         "name": "DC Output Power"
+      },
+      "dc_output_energy": {
+        "name": "DC Output Energy"
       },
       "dc12v_output_power": {
         "name": "DC 12V Output Power"
@@ -834,6 +832,15 @@
       "state_of_health": {
         "name": "State of Health"
       },
+      "battery_remaining_capacity": {
+        "name": "Remaining Capacity"
+      },
+      "battery_full_capacity": {
+        "name": "Full Capacity"
+      },
+      "battery_cycles": {
+        "name": "Charge Cycles"
+      },
       "engine_state": {
         "name": "Engine State",
         "state": {
@@ -923,9 +930,6 @@
       },
       "wifi_rssi": {
         "name": "WiFi RSSI"
-      },
-      "wifi_snr": {
-        "name": "WiFi SNR"
       },
       "grid_voltage": {
         "name": "Grid Voltage"
@@ -1221,6 +1225,28 @@
           "power_supply": "Power Supply",
           "power_storage": "Power Storage"
         }
+      },
+      "screen_timeout": {
+        "name": "Screen Timeout",
+        "state": {
+          "never": "Never",
+          "sec_10": "10 s",
+          "sec_30": "30 s",
+          "min_1": "1 min",
+          "min_5": "5 min",
+          "min_30": "30 min"
+        }
+      },
+      "unit_timeout": {
+        "name": "Unit Timeout",
+        "state": {
+          "never": "Never",
+          "min_30": "30 min",
+          "hour_1": "1 h",
+          "hour_2": "2 h",
+          "hour_6": "6 h",
+          "hour_12": "12 h"
+        }
       }
     },
     "number": {
@@ -1247,6 +1273,15 @@
       },
       "ac_charging_speed": {
         "name": "AC Charging Speed"
+      },
+      "car_input_12v_amps": {
+        "name": "Car Input 12V Charging Current"
+      },
+      "car_input_24v_amps": {
+        "name": "Car Input 24V Charging Current"
+      },
+      "car_input_48v_amps": {
+        "name": "Car Input 48V Charging Current"
       },
       "ac_c20_charging_power": {
         "name": "AC C20 Charging Power"
@@ -1286,6 +1321,12 @@
       },
       "dc_charging_max_amps_2": {
         "name": "DC (2) Charging Max Amps"
+      },
+      "generator_auto_start_level": {
+        "name": "Generator Auto Start Level"
+      },
+      "generator_auto_stop_level": {
+        "name": "Generator Auto Stop Level"
       }
     },
     "climate": {
@@ -1362,23 +1403,23 @@
       "dc_output_port": {
         "name": "DC 12/24 Output Port"
       },
-      "dc_48v_output_port_1": {
-        "name": "DC 48V Output Port (1)"
+      "dc_48v_output_port_1_1": {
+        "name": "DC 48V Output Port (1-1)"
       },
-      "dc_48v_output_port_2": {
-        "name": "DC 48V Output Port (2)"
+      "dc_48v_output_port_1_2": {
+        "name": "DC 48V Output Port (1-2)"
       },
-      "dc_48v_output_port_3": {
-        "name": "DC 48V Output Port (3)"
+      "dc_48v_output_port_2_1": {
+        "name": "DC 48V Output Port (2-1)"
       },
-      "dc_48v_output_port_4": {
-        "name": "DC 48V Output Port (4)"
+      "dc_48v_output_port_2_2": {
+        "name": "DC 48V Output Port (2-2)"
       },
-      "dc_48v_output_port_5": {
-        "name": "DC 48V Output Port (5)"
+      "dc_48v_output_port_3_1": {
+        "name": "DC 48V Output Port (3-1)"
       },
-      "dc_48v_output_port_6": {
-        "name": "DC 48V Output Port (6)"
+      "dc_48v_output_port_3_2": {
+        "name": "DC 48V Output Port (3-2)"
       },
       "ac_ports_2": {
         "name": "AC Ports (2)"
@@ -1412,6 +1453,15 @@
       },
       "feed_protect": {
         "name": "Feed-in Control"
+      },
+      "beeper": {
+        "name": "Beeper"
+      },
+      "ac_xboost": {
+        "name": "X-Boost"
+      },
+      "ac_always_on": {
+        "name": "AC Always On"
       }
     }
   },

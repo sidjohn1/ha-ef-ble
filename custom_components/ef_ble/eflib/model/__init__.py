@@ -30,6 +30,7 @@ from .power_hub import (
     PowerHubDcOutData,
     PowerHubMpptData,
     PowerHubMpptPortData,
+    PowerHubSystemData,
 )
 
 __all__ = [
@@ -59,5 +60,6 @@ __all__ = [
     "PowerHubDcOutData",
     "PowerHubMpptData",
     "PowerHubMpptPortData",
+    "PowerHubSystemData",
     "RawData",
 ]

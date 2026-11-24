@@ -3,7 +3,11 @@ from bleak.backends.scanner import AdvertisementData
 from google.protobuf.message import Message
 
 from ..commands import TimeCommands
-from ..device_options import UNLOCK_AC_CHARGING_MINIMUM, option_field
+from ..device_options import (
+    UNLOCK_AC_CHARGING_MINIMUM,
+    UNLOCK_DC_CHARGING_MINIMUM,
+    option_field,
+)
 from ..devicebase import DeviceBase
 from ..entity import controls
 from ..entity.base import dynamic
@@ -14,12 +18,42 @@ from ..props import (
     computed_field,
     pb_field,
     proto_attr_mapper,
+    repeated_pb_field_type,
 )
 from ..props.enums import IntFieldValue
 from ..props.resv_info_parser import resv_soc, resv_temperature
 from ..props.transforms import flow_is_on, out_power, pround
 
 pb = proto_attr_mapper(mr521_pb2.DisplayPropertyUpload)
+
+_CAR_INPUT_PLUG = mr521_pb2.PV_PLUG_INDEX_1
+_CAR_INPUT_24V_MAX_AMPS = 8
+
+
+class _CarInputAmpSettingField(
+    repeated_pb_field_type(
+        list_field=pb.pv_dc_chg_setting_list.list_info,
+        value_field=lambda x: x.pv_chg_amp_limit,
+        per_item=True,
+    )
+):
+    """
+    Car input charging current set for one charging voltage
+
+    Unlike the 12 V and 48 V limits, which have their own fields, the device reports the
+    24 V one as an entry of a list of settings.
+    """
+
+    vol_spec: int
+    plug_index: int
+
+    def get_value(self, item: mr521_pb2.PvDcChgSetting) -> int | None:
+        return (
+            item.pv_chg_amp_limit
+            if item.pv_plug_index == self.plug_index
+            and item.pv_chg_vol_spec == self.vol_spec
+            else None
+        )
 
 
 class DCPortState(IntFieldValue):
@@ -58,6 +92,15 @@ class Device(DeviceBase, ProtobufProps):
 
     dc_lv_input_state = pb_field(pb.plug_in_info_pv_l_type, DCPortState.from_value)
     dc_hv_input_state = pb_field(pb.plug_in_info_pv_h_type, DCPortState.from_value)
+
+    car_input_amps_min = option_field(UNLOCK_DC_CHARGING_MINIMUM, enabled=0, disabled=4)
+    car_input_12v_amps = pb_field(pb.plug_in_info_pv_l_dc_amp_max)
+    car_input_12v_amps_max = pb_field(pb.plug_in_info_pv_l_chg_amp_max)
+    car_input_24v_amps = _CarInputAmpSettingField(
+        mr521_pb2.PV_CHG_VOL_SPEC_24V, _CAR_INPUT_PLUG
+    )
+    car_input_48v_amps = pb_field(pb.plug_in_info_pv_h_dc_amp_max)
+    car_input_48v_amps_max = pb_field(pb.plug_in_info_pv_h_chg_amp_max)
 
     usbc_output_power = pb_field(pb.pow_get_typec1, out_power)
     usbc2_output_power = pb_field(pb.pow_get_typec2, out_power)
@@ -261,5 +304,40 @@ class Device(DeviceBase, ProtobufProps):
 
         await self._send_config_packet(
             mr521_pb2.ConfigWrite(cfg_plug_in_info_ac_in_chg_pow_max=int(value))
+        )
+        return True
+
+    @controls.current(
+        car_input_12v_amps,
+        min=dynamic(car_input_amps_min),
+        max=dynamic(car_input_12v_amps_max),
+    )
+    async def set_car_input_12v_amps(self, value: float):
+        await self._send_config_packet(
+            mr521_pb2.ConfigWrite(cfg_plug_in_info_pv_l_dc_amp_max=int(value))
+        )
+        return True
+
+    @controls.current(
+        car_input_24v_amps,
+        min=dynamic(car_input_amps_min),
+        max=_CAR_INPUT_24V_MAX_AMPS,
+    )
+    async def set_car_input_24v_amps(self, value: float):
+        config = mr521_pb2.ConfigWrite()
+        config.cfg_pv_dc_chg_setting.pv_plug_index = _CAR_INPUT_PLUG
+        config.cfg_pv_dc_chg_setting.pv_chg_vol_spec = mr521_pb2.PV_CHG_VOL_SPEC_24V
+        config.cfg_pv_dc_chg_setting.pv_chg_amp_limit = int(value)
+        await self._send_config_packet(config)
+        return True
+
+    @controls.current(
+        car_input_48v_amps,
+        min=dynamic(car_input_amps_min),
+        max=dynamic(car_input_48v_amps_max),
+    )
+    async def set_car_input_48v_amps(self, value: float):
+        await self._send_config_packet(
+            mr521_pb2.ConfigWrite(cfg_plug_in_info_pv_h_dc_amp_max=int(value))
         )
         return True

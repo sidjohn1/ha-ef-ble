@@ -176,9 +176,6 @@
       "wifi_rssi": {
         "default": "mdi:wifi"
       },
-      "wifi_snr": {
-        "default": "mdi:wifi"
-      },
       "grid_frequency": {
         "default": "mdi:cosine-wave"
       },
@@ -220,6 +217,18 @@
       },
       "state_of_health": {
         "default": "mdi:battery-heart"
+      },
+      "dc_output_energy": {
+        "default": "mdi:current-dc"
+      },
+      "battery_remaining_capacity": {
+        "default": "mdi:battery-50"
+      },
+      "battery_full_capacity": {
+        "default": "mdi:battery"
+      },
+      "battery_cycles": {
+        "default": "mdi:counter"
       }
     },
     "switch": {
@@ -388,37 +397,37 @@
           "off": "mdi:power-plug-off"
         }
       },
-      "dc_48v_output_port_1": {
+      "dc_48v_output_port_1_1": {
         "default": "mdi:power-plug",
         "state": {
           "off": "mdi:power-plug-off"
         }
       },
-      "dc_48v_output_port_2": {
+      "dc_48v_output_port_1_2": {
         "default": "mdi:power-plug",
         "state": {
           "off": "mdi:power-plug-off"
         }
       },
-      "dc_48v_output_port_3": {
+      "dc_48v_output_port_2_1": {
         "default": "mdi:power-plug",
         "state": {
           "off": "mdi:power-plug-off"
         }
       },
-      "dc_48v_output_port_4": {
+      "dc_48v_output_port_2_2": {
         "default": "mdi:power-plug",
         "state": {
           "off": "mdi:power-plug-off"
         }
       },
-      "dc_48v_output_port_5": {
+      "dc_48v_output_port_3_1": {
         "default": "mdi:power-plug",
         "state": {
           "off": "mdi:power-plug-off"
         }
       },
-      "dc_48v_output_port_6": {
+      "dc_48v_output_port_3_2": {
         "default": "mdi:power-plug",
         "state": {
           "off": "mdi:power-plug-off"
@@ -429,6 +438,18 @@
         "state": {
           "off": "mdi:power-plug-off"
         }
+      },
+      "beeper": {
+        "default": "mdi:volume-high",
+        "state": {
+          "off": "mdi:volume-off"
+        }
+      },
+      "ac_xboost": {
+        "default": "mdi:lightning-bolt-circle"
+      },
+      "ac_always_on": {
+        "default": "mdi:power-plug-battery"
       }
     },
     "select": {
@@ -482,6 +503,12 @@
           "sleep": "mdi:power-sleep",
           "eco": "mdi:leaf"
         }
+      },
+      "screen_timeout": {
+        "default": "mdi:monitor-off"
+      },
+      "unit_timeout": {
+        "default": "mdi:power-sleep"
       }
     },
     "number": {
@@ -499,6 +526,15 @@
       },
       "ac_charging_speed": {
         "default": "mdi:lightning-bolt"
+      },
+      "car_input_12v_amps": {
+        "default": "mdi:current-dc"
+      },
+      "car_input_24v_amps": {
+        "default": "mdi:current-dc"
+      },
+      "car_input_48v_amps": {
+        "default": "mdi:current-dc"
       },
       "dc_charging_max_amps": {
         "default": "mdi:current-dc"
@@ -550,6 +586,12 @@
       },
       "ac_charging_current": {
         "default": "mdi:current-ac"
+      },
+      "generator_auto_start_level": {
+        "default": "mdi:engine"
+      },
+      "generator_auto_stop_level": {
+        "default": "mdi:engine-off"
       }
     },
     "climate": {

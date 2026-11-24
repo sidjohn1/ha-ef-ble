@@ -3,6 +3,23 @@ from typing import Annotated
 from .base import RawData
 
 
+class PowerHubSystemData(RawData):
+    """
+    Power Hub system record (`src 0x02`, cmd set `0x02`, id `0x04`)
+
+    `low_consumption` is 1 while the hub is in the app's "low-consumption mode", where
+    AC input is turned off until AC charging or AC output is switched on. While it is 1
+    the AC module sleeps and its record (`src 0x04`) arrives only in 30 s windows every
+    5 min 30 s, with the byte reading 0 for those windows. Seen over 40 minutes of
+    captures: it read 1 for the whole of one capture with no AC records, followed that
+    window pattern in two others, and went to 0 for good when the hub left the mode and
+    AC charging began. It read 0 throughout a capture where the AC record streamed.
+    """
+
+    reserved_0: Annotated[bytes, "58s"]
+    low_consumption: Annotated[int, "B"]
+
+
 class PowerHubBmsData(RawData):
     """
     Aggregate Power Hub battery record (`src 0x03`, cmd set `0x03`, id `0x1C`), the web
@@ -27,6 +44,12 @@ class PowerHubBmsData(RawData):
       oilStartDownline (0 to 30) and oilStopUpline (60 to 100), the smart generator's start
       and stop levels. Matched by range only, never seen changing
 
+    `remaining_time` (minutes) is the hub's own "battery time remaining": 20746 read
+    around the moment the app showed 14 d 9 h. It is the stored energy of all packs
+    divided by the net discharge power (the 4-byte value just before it, in W): the
+    figures matched the 6.8 kWh held by the three packs of that hub (two packs would
+    give 4.6 kWh), and it lengthened as solar input cut the net discharge.
+
     An earlier reading of this record, with power and time fields right after `soc`, was
     wrong: those bytes read 0 or 1 whatever the load, while the app showed 16 to 65 W.
     """
@@ -35,7 +58,9 @@ class PowerHubBmsData(RawData):
     charge_state: Annotated[int, "B"]
     total_input_power: Annotated[int, "H"]
     total_output_power: Annotated[int, "H"]
-    reserved_1: Annotated[bytes, "9s"]
+    reserved_1: Annotated[bytes, "4s"]
+    remaining_time: Annotated[int, "I"]
+    reserved_1b: Annotated[bytes, "1s"]
     charge_limit_max: Annotated[int, "B"]
     discharge_limit_min: Annotated[int, "B"]
     generator_start_soc: Annotated[int, "B"]
@@ -104,6 +129,10 @@ class PowerHubDcInData(RawData):
 
     Only the fields mapped so far; the record continues past `port_disabled`.
 
+    `voltage` (mV), `current` (mA) and `power` (W) are the readings of DC input port 1.
+    Matched against the app's card for that port (38.0 V, 1.7 A, 63 W) over a 15-minute
+    capture whose readings rose from about 10 W to 63 W.
+
     `port_disabled` is the state of DC input port 1 (the app's "alternator"): 1 while it
     is switched off in the app and 0 while it is on (polarity confirmed on a real hub:
     switching it off in the app reads 1).
@@ -113,7 +142,11 @@ class PowerHubDcInData(RawData):
     against the app's screens (19 ft, 12.3 V); not yet seen changing.
     """
 
-    reserved_0: Annotated[bytes, "63s"]
+    reserved_0: Annotated[bytes, "24s"]
+    voltage: Annotated[int, "i"]
+    current: Annotated[int, "i"]
+    power: Annotated[int, "i"]
+    reserved_0b: Annotated[bytes, "27s"]
     port_disabled: Annotated[int, "B"]
     reserved_1: Annotated[bytes, "18s"]
     cable_length: Annotated[int, "H"]

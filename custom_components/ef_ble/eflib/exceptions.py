@@ -115,3 +115,7 @@ class UnsupportedBluetoothProtocol(Exception):
             f"Device is using unsupported protocol for {characteristic_type}.\n"
             f"Available characteristics:\n    {characteristics}"
         )
+
+
+class CommandRejectedError(Exception):
+    """The device kept refusing Bluetooth writes, so the link is being reset"""
