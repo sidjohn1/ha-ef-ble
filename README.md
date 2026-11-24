@@ -5,8 +5,8 @@
 **Unofficial Bluetooth LE Integration for Home Assistant**
 
 [![HACS](https://img.shields.io/badge/HACS-Default-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![hassfest](https://img.shields.io/github/actions/workflow/status/rabits/ha-ef-ble/validate-hassfest.yaml?style=for-the-badge&label=hassfest)](https://github.com/rabits/ha-ef-ble/actions/workflows/validate-hassfest.yaml)
-[![HACS Validation](https://img.shields.io/github/actions/workflow/status/rabits/ha-ef-ble/validate-hacs.yaml?style=for-the-badge&label=HACS)](https://github.com/rabits/ha-ef-ble/actions/workflows/validate-hacs.yaml)
+[![hassfest](https://img.shields.io/github/actions/workflow/status/sidjohn1/ha-ef-ble/validate-hassfest.yaml?style=for-the-badge&label=hassfest)](https://github.com/sidjohn1/ha-ef-ble/actions/workflows/validate-hassfest.yaml)
+[![HACS Validation](https://img.shields.io/github/actions/workflow/status/sidjohn1/ha-ef-ble/validate-hacs.yaml?style=for-the-badge&label=HACS)](https://github.com/sidjohn1/ha-ef-ble/actions/workflows/validate-hacs.yaml)
 
 ---
 
@@ -826,7 +826,7 @@ Port* switch; the physical button on the unit unlocks it without any command fro
 > achieving 100% completeness. While all sensors and controls available in the EcoFlow app can
 > technically be implemented, we prioritize commonly used features. If you're missing a sensor
 > or control that's important for your use case, please
-> [create an issue](https://github.com/rabits/ha-ef-ble/issues/new) to request it.
+> [create an issue](https://github.com/sidjohn1/ha-ef-ble/issues/new) to request it.
 
 > [!IMPORTANT]
 > **Bluetooth LE Limitation**: EcoFlow devices support only **one BLE connection at a
@@ -876,7 +876,7 @@ This integration is available in the default HACS repository.
 
 **Quick Install:** Click the badge below to open this repository directly in HACS:
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=rabits&repository=ha-ef-ble&category=integration)
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=sidjohn1&repository=ha-ef-ble&category=integration)
 
 **Manual steps:**
 
@@ -884,7 +884,7 @@ This integration is available in the default HACS repository.
 2. Go to **Integrations**
 3. Click the **⋮** menu (three dots) in the top right
 4. Select **Custom repositories**
-5. Add this repository URL: `https://github.com/rabits/ha-ef-ble`
+5. Add this repository URL: `https://github.com/sidjohn1/ha-ef-ble`
 6. Select category: **Integration**
 7. Click **Add**
 8. Search for **"EcoFlow BLE"** in HACS
@@ -894,7 +894,7 @@ This integration is available in the default HACS repository.
 ### Method 2: Manual Installation
 
 1. Download the latest release from
-   [GitHub Releases](https://github.com/rabits/ha-ef-ble/releases)
+   [GitHub Releases](https://github.com/sidjohn1/ha-ef-ble/releases)
 2. Extract the `custom_components/ef_ble` folder
 3. Copy it to your Home Assistant `config/custom_components/` directory
 4. Restart Home Assistant
