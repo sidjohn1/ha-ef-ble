@@ -39,7 +39,7 @@ and accessories through **Bluetooth LE**, allowing you to:
 > According to agreement with Ecoflow we can't add new devices after release v1.3.0
 > ([details](https://github.com/rabits/ha-ef-ble/discussions/521)).
 >
-> This custom build (v1.4.3, based on upstream v1.3.2) adds introductory Power Hub support
+> This custom build (v1.4.4, based on upstream v1.3.3) adds introductory Power Hub support
 > and a [Replacing a device](#replacing-a-device) option on top of upstream.
 
 Click on any device below to see available sensors, switches, and controls:
@@ -325,6 +325,8 @@ Click on any device below to see available sensors, switches, and controls:
 | AC Plugged In                        |                                 |                            |
 | Battery Input Power (disabled)       |                                 |                            |
 | Battery Output Power (disabled)      |                                 |                            |
+| Battery Voltage (disabled) ⁺         |                                 |                            |
+| Battery Current (disabled) ⁺         |                                 |                            |
 | Cell Temperature (disabled)          |                                 |                            |
 | Charge Time Remaining (disabled)     |                                 |                            |
 | Discharge Time Remaining (disabled)  |                                 |                            |
@@ -769,6 +771,13 @@ Port* switch; the physical button on the unit unlocks it without any command fro
 | Cell Temperature (disabled)         |                                  |                     |
 | Charge Time Remaining (disabled)    |                                  |                     |
 | Discharge Time Remaining (disabled) |                                  |                     |
+| Error Occurred ¹ (disabled)         |                                  |                     |
+| Inverter Error Code ¹ (disabled)    |                                  |                     |
+| BMS Error Code ¹ (disabled)         |                                  |                     |
+| BMS Fault ¹ (disabled)              |                                  |                     |
+| BMS Warning State ¹ (disabled)      |                                  |                     |
+| AC Input Frequency ¹ (disabled)     |                                  |                     |
+| AC Standby Time ¹ (disabled)        |                                  |                     |
 
 <sup>¹ Only available on Delta 2 and Delta 3 1500</sup><br>
 <sup>² Only available on Delta 2 Max</sup><br>
